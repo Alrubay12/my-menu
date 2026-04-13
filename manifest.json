@@ -1,0 +1,16 @@
+{
+  "name": "منيو دكة المشاوي",
+  "short_name": "دكة المشاوي",
+  "description": "تطبيق منيو مطعم دكة المشاوي يعمل بدون إنترنت",
+  "start_url": "index.html",
+  "display": "standalone",
+  "background_color": "#f8fafc",
+  "theme_color": "#c0392b",
+  "icons": [
+    {
+      "src": "logo.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

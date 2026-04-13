@@ -1,0 +1,2173 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" id="htmlRoot">
+<head>
+  <link rel="manifest" href="manifest.json">
+
+<script>
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('sw.js');
+  }
+</script>
+
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#c0392b">
+<title id="pageTitle">قائمة المطعم | Restaurant Menu</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@300;400;500;700;800;900&family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+:root {
+  --primary: #c0392b;
+  --primary-dark: #96281b;
+  --accent: #e67e22;
+  --bg: #f8fafc;
+  --surface: #ffffff;
+  --surface2: #f1f5f9;
+  --text: #0f172a;
+  --text2: #64748b;
+  --border: #e2e8f0;
+  --radius: 24px;
+  --shadow: 0 4px 24px rgba(0,0,0,0.07);
+  --shadow-lg: 0 8px 40px rgba(0,0,0,0.12);
+  --font-ar: 'Tajawal', sans-serif;
+  --font-en: 'Inter', sans-serif;
+}
+.dark {
+  --bg: #0f172a;
+  --surface: #1e293b;
+  --surface2: #334155;
+  --text: #f8fafc;
+  --text2: #94a3b8;
+  --border: #334155;
+  --shadow: 0 4px 24px rgba(0,0,0,0.3);
+  --shadow-lg: 0 8px 40px rgba(0,0,0,0.4);
+}
+/* Language-driven font switching */
+[lang="ar"] body, [lang="ar"] * { font-family: var(--font-ar); }
+[lang="en"] body, [lang="en"] * { font-family: var(--font-en); }
+[lang="en"] .ltr-btn { direction: ltr; }
+
+/* LTR toggle adjustments */
+[lang="en"] .toggle::after { right: auto; left: 3px; }
+[lang="en"] .toggle.on::after { transform: translateX(20px); }
+
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+html, body { background: var(--bg); color: var(--text); min-height: 100vh; transition: background 0.3s, color 0.3s; overflow-x: hidden; }
+.screen { display: none; min-height: 100vh; }
+.screen.active { display: block; }
+
+/* Language Toggle Pill */
+.lang-toggle { display: flex; align-items: center; background: var(--surface2); border-radius: 20px; overflow: hidden; border: 1.5px solid var(--border); flex-shrink: 0; }
+.lang-btn { padding: 5px 11px; font-size: 12px; font-weight: 700; border: none; background: none; cursor: pointer; color: var(--text2); transition: all 0.2s; font-family: var(--font-en); }
+.lang-btn.active { background: var(--primary); color: #fff; border-radius: 18px; }
+
+/* Header */
+.app-header { background: var(--surface); border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 100; box-shadow: var(--shadow); }
+.header-inner { display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; max-width: 960px; margin: 0 auto; gap: 10px; }
+.logo-wrap { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; cursor: pointer; user-select: none; }
+.logo-img { width: 46px; height: 46px; border-radius: 14px; object-fit: cover; border: 2px solid var(--border); }
+.logo-placeholder { width: 46px; height: 46px; border-radius: 14px; background: var(--primary); display: flex; align-items: center; justify-content: center; color: #fff; font-size: 20px; font-weight: 800; flex-shrink: 0; }
+.rest-name { font-size: 17px; font-weight: 800; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.header-actions { display: flex; align-items: center; gap: 6px; }
+.icon-btn { width: 38px; height: 38px; border-radius: 11px; border: none; background: var(--surface2); color: var(--text2); cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 17px; transition: all 0.2s; flex-shrink: 0; }
+.icon-btn:hover { background: var(--primary); color: #fff; }
+
+/* Search Bar */
+.search-bar-wrap { background: var(--surface); padding: 10px 16px; border-bottom: 1px solid var(--border); display: none; }
+.search-bar-wrap.open { display: block; }
+.search-input { width: 100%; padding: 10px 16px; border-radius: 14px; border: 1.5px solid var(--border); background: var(--surface2); color: var(--text); font-size: 15px; outline: none; transition: border-color 0.2s; }
+.search-input:focus { border-color: var(--primary); }
+[lang="en"] .search-input { text-align: left; direction: ltr; }
+[lang="ar"] .search-input { text-align: right; direction: rtl; }
+
+/* Sort Bar */
+.sort-bar { background: var(--surface); padding: 8px 16px; border-bottom: 1px solid var(--border); overflow-x: auto; scrollbar-width: none; }
+.sort-bar::-webkit-scrollbar { display: none; }
+.sort-inner { display: flex; gap: 8px; max-width: 960px; margin: 0 auto; white-space: nowrap; }
+[lang="en"] .sort-inner { direction: ltr; }
+.sort-btn { padding: 6px 14px; border-radius: 20px; border: 1.5px solid var(--border); background: var(--surface2); color: var(--text2); font-size: 13px; font-weight: 600; cursor: pointer; transition: all 0.2s; white-space: nowrap; }
+.sort-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+
+/* Allergen Banner */
+.allergen-banner { background: linear-gradient(135deg, #fff7ed, #fef3c7); border-bottom: 1px solid #fde68a; padding: 8px 16px; display: flex; align-items: center; gap: 8px; font-size: 13px; color: #92400e; font-weight: 600; }
+.dark .allergen-banner { background: linear-gradient(135deg, #1c1408, #1a1200); color: #fbbf24; border-color: #713f12; }
+
+/* Main Content */
+.main-content { max-width: 960px; margin: 0 auto; padding: 16px; }
+
+/* Offers Slider */
+.offers-slider { display: flex; gap: 12px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 20px; scrollbar-width: none; }
+.offers-slider::-webkit-scrollbar { display: none; }
+.offer-card { flex-shrink: 0; width: 260px; border-radius: 18px; overflow: hidden; background: var(--surface); box-shadow: var(--shadow); position: relative; cursor: pointer; transition: transform 0.2s; }
+.offer-card:hover { transform: translateY(-2px); }
+.offer-img { width: 100%; height: 120px; object-fit: cover; }
+.offer-img-placeholder { width: 100%; height: 120px; background: linear-gradient(135deg, var(--primary), var(--accent)); display: flex; align-items: center; justify-content: center; color: #fff; font-size: 32px; }
+.offer-body { padding: 10px 12px; }
+.offer-badge { position: absolute; top: 10px; right: 10px; background: var(--primary); color: #fff; border-radius: 20px; padding: 3px 10px; font-size: 12px; font-weight: 700; }
+[lang="en"] .offer-badge { right: auto; left: 10px; }
+.offer-title { font-weight: 800; font-size: 14px; color: var(--text); }
+.offer-desc { font-size: 12px; color: var(--text2); margin-top: 2px; }
+
+/* Section Title */
+.section-title { font-size: 20px; font-weight: 800; color: var(--text); margin-bottom: 14px; display: flex; align-items: center; gap: 8px; }
+.section-title::before { content: ''; display: block; width: 4px; height: 22px; background: var(--primary); border-radius: 4px; flex-shrink: 0; }
+
+/* Category Cards */
+.cats-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 12px; margin-bottom: 24px; }
+.cat-card { background: var(--surface); border-radius: 18px; overflow: hidden; cursor: pointer; box-shadow: var(--shadow); transition: all 0.25s; border: 2px solid transparent; }
+.cat-card:hover, .cat-card.active { border-color: var(--primary); transform: translateY(-2px); box-shadow: var(--shadow-lg); }
+.cat-img { width: 100%; height: 78px; object-fit: cover; }
+.cat-img-placeholder { width: 100%; height: 78px; background: linear-gradient(135deg, var(--surface2), var(--border)); display: flex; align-items: center; justify-content: center; font-size: 28px; }
+.cat-info { padding: 8px 10px; }
+.cat-name { font-weight: 700; font-size: 13px; color: var(--text); }
+.cat-count { font-size: 11px; color: var(--text2); margin-top: 2px; }
+
+/* Items Grid */
+.items-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; }
+.item-card { background: var(--surface); border-radius: var(--radius); overflow: hidden; box-shadow: var(--shadow); cursor: pointer; transition: all 0.25s; position: relative; border: 1.5px solid var(--border); }
+.item-card:hover { transform: translateY(-3px); box-shadow: var(--shadow-lg); border-color: var(--primary); }
+.item-img-wrap { position: relative; height: 160px; overflow: hidden; }
+.item-img { width: 100%; height: 100%; object-fit: cover; transition: transform 0.3s; }
+.item-card:hover .item-img { transform: scale(1.04); }
+.item-img-placeholder { width: 100%; height: 100%; background: linear-gradient(135deg, var(--surface2), var(--border)); display: flex; align-items: center; justify-content: center; font-size: 48px; }
+.item-badges { position: absolute; top: 8px; right: 8px; display: flex; flex-direction: column; gap: 4px; }
+[lang="en"] .item-badges { right: auto; left: 8px; }
+.badge { padding: 3px 8px; border-radius: 10px; font-size: 11px; font-weight: 700; color: #fff; }
+.badge-new { background: #10b981; }
+.badge-popular { background: #f59e0b; }
+.badge-unavailable { background: #6b7280; }
+.item-body { padding: 12px 14px; }
+.item-name { font-weight: 800; font-size: 15px; color: var(--text); margin-bottom: 4px; }
+.item-desc { font-size: 13px; color: var(--text2); margin-bottom: 8px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.5; }
+.item-prices { display: flex; flex-wrap: wrap; gap: 5px; }
+.price-chip { background: var(--surface2); border-radius: 8px; padding: 3px 8px; font-size: 12px; color: var(--text2); font-weight: 600; }
+.price-chip span { color: var(--primary); font-weight: 800; }
+.item-cal { font-size: 11px; color: var(--text2); margin-top: 6px; display: flex; align-items: center; gap: 4px; }
+
+/* Modal */
+.modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.6); z-index: 1000; align-items: flex-end; justify-content: center; backdrop-filter: blur(4px); }
+.modal-overlay.open { display: flex; }
+.modal { background: var(--surface); border-radius: 28px 28px 0 0; width: 100%; max-width: 600px; max-height: 90vh; overflow-y: auto; animation: slideUp 0.3s ease; position: relative; }
+@keyframes slideUp { from { transform: translateY(40px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+.modal-center { border-radius: 28px; max-height: 85vh; margin: auto; }
+.modal-handle { width: 40px; height: 4px; background: var(--border); border-radius: 4px; margin: 12px auto 0; }
+.modal-img { width: 100%; height: 220px; object-fit: cover; }
+.modal-img-placeholder { width: 100%; height: 220px; background: linear-gradient(135deg, var(--surface2), var(--border)); display: flex; align-items: center; justify-content: center; font-size: 72px; }
+.modal-body { padding: 20px; }
+.modal-title { font-size: 21px; font-weight: 900; color: var(--text); }
+.modal-desc { font-size: 14px; color: var(--text2); line-height: 1.7; margin-bottom: 16px; margin-top: 6px; }
+.modal-prices { background: var(--surface2); border-radius: 16px; padding: 14px; margin-bottom: 14px; }
+.modal-price-row { display: flex; justify-content: space-between; align-items: center; padding: 7px 0; border-bottom: 1px solid var(--border); font-size: 14px; }
+.modal-price-row:last-child { border-bottom: none; }
+.modal-price-name { color: var(--text2); font-weight: 600; }
+.modal-price-val { color: var(--primary); font-weight: 800; font-size: 16px; }
+.modal-info-row { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text2); margin-bottom: 8px; flex-wrap: wrap; }
+.allergen-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.allergen-tag { background: #fef3c7; color: #92400e; border-radius: 8px; padding: 3px 8px; font-size: 12px; font-weight: 600; }
+.dark .allergen-tag { background: #1c1408; color: #fbbf24; }
+.status-badge { display: inline-flex; align-items: center; gap: 4px; padding: 4px 12px; border-radius: 20px; font-size: 13px; font-weight: 700; }
+.status-available { background: #d1fae5; color: #065f46; }
+.status-unavailable { background: #f3f4f6; color: #6b7280; }
+.dark .status-available { background: #064e3b; color: #6ee7b7; }
+.dark .status-unavailable { background: #374151; color: #9ca3af; }
+.modal-close { position: absolute; top: 12px; left: 12px; width: 36px; height: 36px; border-radius: 50%; background: rgba(0,0,0,0.5); color: #fff; border: none; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 18px; z-index: 10; }
+[lang="en"] .modal-close { left: auto; right: 12px; }
+.modal-status-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; gap: 8px; }
+
+/* Admin Panel */
+.admin-overlay { display: none; position: fixed; inset: 0; background: var(--bg); z-index: 2000; overflow-y: auto; }
+.admin-overlay.open { display: block; }
+.admin-header { background: var(--primary); color: #fff; padding: 14px 16px; display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 10; gap: 8px; }
+.admin-header h1 { font-size: 17px; font-weight: 800; white-space: nowrap; }
+.admin-header-actions { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.admin-tabs { display: flex; overflow-x: auto; background: var(--surface); border-bottom: 1px solid var(--border); position: sticky; top: 52px; z-index: 9; scrollbar-width: none; }
+.admin-tabs::-webkit-scrollbar { display: none; }
+.admin-tab { padding: 12px 14px; font-size: 13px; font-weight: 700; color: var(--text2); border: none; background: none; cursor: pointer; white-space: nowrap; border-bottom: 3px solid transparent; transition: all 0.2s; }
+.admin-tab.active { color: var(--primary); border-bottom-color: var(--primary); }
+.admin-content { max-width: 820px; margin: 0 auto; padding: 20px 16px; }
+.admin-section { display: none; }
+.admin-section.active { display: block; }
+
+/* Form Elements */
+.form-group { margin-bottom: 16px; }
+.form-label { display: block; font-size: 13px; font-weight: 700; color: var(--text2); margin-bottom: 6px; }
+.form-label-note { font-size: 11px; color: var(--text2); font-weight: 400; margin-right: 6px; }
+[lang="en"] .form-label-note { margin-right: 0; margin-left: 6px; }
+.form-input { width: 100%; padding: 11px 14px; border-radius: 13px; border: 1.5px solid var(--border); background: var(--surface2); color: var(--text); font-size: 14px; outline: none; transition: border-color 0.2s; }
+.form-input:focus { border-color: var(--primary); }
+.form-select { width: 100%; padding: 11px 14px; border-radius: 13px; border: 1.5px solid var(--border); background: var(--surface2); color: var(--text); font-size: 14px; outline: none; }
+.form-textarea { resize: vertical; min-height: 76px; }
+.bilingual-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+@media (max-width: 480px) { .bilingual-fields { grid-template-columns: 1fr; } }
+.lang-badge { display: inline-block; padding: 1px 7px; border-radius: 6px; font-size: 10px; font-weight: 800; margin-inline-start: 4px; vertical-align: middle; }
+.lang-badge-ar { background: #fef3c7; color: #92400e; }
+.lang-badge-en { background: #dbeafe; color: #1e40af; }
+
+/* Buttons */
+.btn { padding: 10px 18px; border-radius: 12px; border: none; font-size: 14px; font-weight: 700; cursor: pointer; transition: all 0.2s; display: inline-flex; align-items: center; gap: 6px; }
+.btn-primary { background: var(--primary); color: #fff; }
+.btn-primary:hover { background: var(--primary-dark); }
+.btn-secondary { background: var(--surface2); color: var(--text); }
+.btn-danger { background: #fee2e2; color: #dc2626; }
+.btn-danger:hover { background: #dc2626; color: #fff; }
+.btn-success { background: #d1fae5; color: #059669; }
+.btn-success:hover { background: #059669; color: #fff; }
+.btn-full { width: 100%; justify-content: center; }
+.btn-sm { padding: 6px 11px; font-size: 12px; border-radius: 8px; }
+
+/* Admin Cards */
+.admin-card { background: var(--surface); border-radius: 18px; border: 1.5px solid var(--border); padding: 14px; margin-bottom: 12px; display: flex; align-items: center; gap: 12px; }
+.admin-card-img { width: 54px; height: 54px; border-radius: 12px; object-fit: cover; flex-shrink: 0; background: var(--surface2); display: flex; align-items: center; justify-content: center; font-size: 24px; overflow: hidden; }
+.admin-card-info { flex: 1; min-width: 0; }
+.admin-card-name { font-weight: 800; font-size: 14px; color: var(--text); }
+.admin-card-sub { font-size: 12px; color: var(--text2); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.admin-card-actions { display: flex; gap: 6px; flex-shrink: 0; }
+
+/* Sizes Grid */
+.sizes-grid { display: grid; gap: 8px; }
+.size-row { background: var(--surface2); border-radius: 12px; padding: 11px 12px; display: flex; align-items: center; gap: 10px; transition: background 0.2s; }
+.size-row.size-enabled { background: rgba(192,57,43,0.06); border: 1.5px solid rgba(192,57,43,0.2); }
+.size-check { width: 18px; height: 18px; accent-color: var(--primary); cursor: pointer; flex-shrink: 0; }
+.size-label-wrap { flex: 1; }
+.size-label-ar { font-weight: 700; font-size: 13px; color: var(--text); line-height: 1.2; }
+.size-label-en { font-size: 11px; color: var(--text2); font-family: var(--font-en); }
+.size-price { width: 90px; padding: 7px 10px; border-radius: 9px; border: 1.5px solid var(--border); background: var(--surface); color: var(--text); font-size: 14px; font-weight: 700; outline: none; text-align: center; transition: border-color 0.2s; }
+.size-price:focus { border-color: var(--primary); }
+.size-price:disabled { opacity: 0.35; cursor: not-allowed; }
+
+/* Toggle */
+.toggle-wrap { display: flex; align-items: center; gap: 10px; }
+.toggle { width: 44px; height: 24px; border-radius: 12px; background: var(--border); cursor: pointer; position: relative; transition: background 0.2s; border: none; flex-shrink: 0; }
+.toggle.on { background: var(--primary); }
+.toggle::after { content: ''; position: absolute; top: 3px; right: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: transform 0.2s; box-shadow: 0 1px 4px rgba(0,0,0,0.2); }
+.toggle.on::after { transform: translateX(-20px); }
+[lang="en"] .toggle::after { right: auto; left: 3px; }
+[lang="en"] .toggle.on::after { transform: translateX(20px); }
+
+/* Upload */
+.upload-area { border: 2px dashed var(--border); border-radius: 16px; padding: 22px; text-align: center; cursor: pointer; transition: all 0.2s; background: var(--surface2); }
+.upload-area:hover { border-color: var(--primary); background: rgba(192,57,43,0.04); }
+.upload-preview { width: 100%; height: 140px; object-fit: cover; border-radius: 12px; margin-bottom: 8px; }
+input[type="file"] { display: none; }
+
+/* Allergens */
+.allergens-grid { display: flex; flex-wrap: wrap; gap: 8px; }
+.allergen-check { display: flex; align-items: center; gap: 6px; background: var(--surface2); border-radius: 10px; padding: 6px 12px; cursor: pointer; font-size: 13px; font-weight: 600; color: var(--text2); border: 1.5px solid transparent; transition: all 0.2s; }
+.allergen-check input { accent-color: var(--primary); }
+.allergen-check:has(input:checked) { border-color: var(--primary); color: var(--primary); background: rgba(192,57,43,0.06); }
+
+/* Password Overlay */
+.pw-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.7); z-index: 3000; align-items: center; justify-content: center; backdrop-filter: blur(6px); }
+.pw-overlay.open { display: flex; }
+.pw-box { background: var(--surface); border-radius: 24px; padding: 32px 24px; width: 90%; max-width: 340px; text-align: center; }
+.pw-box h2 { font-size: 20px; font-weight: 800; margin-bottom: 6px; color: var(--text); }
+.pw-box p { font-size: 13px; color: var(--text2); margin-bottom: 20px; }
+.pw-dots { display: flex; justify-content: center; gap: 10px; margin-bottom: 20px; }
+.pw-dot { width: 14px; height: 14px; border-radius: 50%; background: var(--border); transition: background 0.2s; }
+.pw-dot.filled { background: var(--primary); }
+.pw-keypad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; direction: ltr; }
+.pw-key { padding: 15px; border-radius: 14px; background: var(--surface2); border: none; font-family: var(--font-en); font-size: 20px; font-weight: 700; color: var(--text); cursor: pointer; transition: all 0.2s; }
+.pw-key:active { background: var(--primary); color: #fff; transform: scale(0.94); }
+.pw-key-text { font-family: var(--font-ar); font-size: 13px; }
+
+/* Toast */
+.toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: #1e293b; color: #fff; padding: 12px 24px; border-radius: 20px; font-size: 14px; font-weight: 600; z-index: 9999; opacity: 0; transition: opacity 0.3s; white-space: nowrap; pointer-events: none; max-width: 90vw; }
+.toast.show { opacity: 1; }
+
+/* Empty State */
+.empty-state { text-align: center; padding: 48px 24px; color: var(--text2); }
+.empty-state .icon { font-size: 56px; margin-bottom: 12px; }
+.empty-state p { font-size: 15px; font-weight: 600; }
+
+/* Fullscreen FAB */
+.fullscreen-fab { position: fixed; bottom: 20px; left: 20px; width: 42px; height: 42px; border-radius: 13px; background: var(--surface); border: 1.5px solid var(--border); color: var(--text2); cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 17px; box-shadow: var(--shadow); z-index: 50; transition: all 0.2s; }
+[lang="en"] .fullscreen-fab { left: auto; right: 20px; }
+.fullscreen-fab:hover { background: var(--primary); color: #fff; border-color: var(--primary); }
+
+/* Divider */
+.divider { border: none; border-top: 1px solid var(--border); margin: 20px 0; }
+
+/* Color pickers */
+.color-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 12px; }
+.color-item { display: flex; align-items: center; gap: 10px; background: var(--surface2); border-radius: 12px; padding: 10px; }
+.color-item label { font-size: 13px; font-weight: 600; color: var(--text2); flex: 1; }
+.color-item input[type="color"] { width: 38px; height: 38px; border: none; border-radius: 8px; cursor: pointer; padding: 2px; background: none; }
+
+/* Stats */
+.stats-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 20px; }
+.stat-card { background: var(--surface); border-radius: 16px; padding: 14px; text-align: center; border: 1.5px solid var(--border); }
+.stat-num { font-size: 24px; font-weight: 900; color: var(--primary); }
+.stat-label { font-size: 12px; color: var(--text2); font-weight: 600; margin-top: 4px; }
+
+/* Confirm Dialog */
+.confirm-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.6); z-index: 4000; align-items: center; justify-content: center; }
+.confirm-overlay.open { display: flex; }
+.confirm-box { background: var(--surface); border-radius: 24px; padding: 28px 24px; width: 90%; max-width: 320px; text-align: center; }
+.confirm-box h3 { font-size: 18px; font-weight: 800; color: var(--text); margin-bottom: 8px; }
+.confirm-box p { font-size: 14px; color: var(--text2); margin-bottom: 20px; }
+.confirm-btns { display: flex; gap: 10px; }
+.confirm-btns .btn { flex: 1; justify-content: center; }
+
+/* Offer Admin Card */
+.offer-admin-card { background: var(--surface); border-radius: 18px; border: 1.5px solid var(--border); padding: 14px; margin-bottom: 12px; }
+.offer-admin-top { display: flex; align-items: center; gap: 12px; }
+.offer-admin-img { width: 60px; height: 60px; border-radius: 12px; object-fit: cover; background: var(--surface2); display: flex; align-items: center; justify-content: center; font-size: 26px; flex-shrink: 0; overflow: hidden; }
+
+/* Scrollbar */
+::-webkit-scrollbar { width: 5px; height: 5px; }
+::-webkit-scrollbar-track { background: var(--bg); }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 6px; }
+
+/* Responsive */
+@media (max-width: 480px) {
+  .items-grid { grid-template-columns: 1fr; }
+  .cats-grid { grid-template-columns: repeat(auto-fill, minmax(95px, 1fr)); }
+  .modal-center { border-radius: 28px 28px 0 0; margin: auto 0 0 0; }
+  .admin-header-actions .btn { font-size: 11px; padding: 5px 8px; }
+}
+
+/* Lang-specific direction for LTR form panels */
+[lang="en"] .admin-content,
+[lang="en"] .main-content { direction: ltr; }
+[lang="en"] .section-title::before { order: -1; }
+</style>
+</head>
+<body>
+
+<!-- Password Overlay -->
+<div class="pw-overlay" id="pwOverlay">
+  <div class="pw-box">
+    <div style="font-size:32px;margin-bottom:8px;">🔐</div>
+    <h2 id="pw-title">لوحة الإدارة</h2>
+    <p id="pw-subtitle">أدخل كلمة المرور للوصول</p>
+    <div class="pw-dots" id="pwDots">
+      <div class="pw-dot"></div><div class="pw-dot"></div><div class="pw-dot"></div><div class="pw-dot"></div>
+    </div>
+    <div id="pwError" style="color:#dc2626;font-size:13px;font-weight:700;margin-bottom:10px;display:none;"></div>
+    <div class="pw-keypad">
+      <button class="pw-key" onclick="pwKey('1')">1</button>
+      <button class="pw-key" onclick="pwKey('2')">2</button>
+      <button class="pw-key" onclick="pwKey('3')">3</button>
+      <button class="pw-key" onclick="pwKey('4')">4</button>
+      <button class="pw-key" onclick="pwKey('5')">5</button>
+      <button class="pw-key" onclick="pwKey('6')">6</button>
+      <button class="pw-key" onclick="pwKey('7')">7</button>
+      <button class="pw-key" onclick="pwKey('8')">8</button>
+      <button class="pw-key" onclick="pwKey('9')">9</button>
+      <button class="pw-key pw-key-text" onclick="pwKey('clear')" id="pw-clear">مسح</button>
+      <button class="pw-key" onclick="pwKey('0')">0</button>
+      <button class="pw-key" onclick="pwKey('del')">⌫</button>
+    </div>
+    <button class="btn btn-secondary btn-full" style="margin-top:14px;" id="pw-cancel" onclick="closePwOverlay()">إلغاء</button>
+  </div>
+</div>
+
+<!-- Confirm Dialog -->
+<div class="confirm-overlay" id="confirmOverlay">
+  <div class="confirm-box">
+    <div style="font-size:40px;margin-bottom:12px;">⚠️</div>
+    <h3 id="confirmTitle"></h3>
+    <p id="confirmMsg"></p>
+    <div class="confirm-btns">
+      <button class="btn btn-secondary" id="confirmCancelBtn" onclick="closeConfirm()">إلغاء</button>
+      <button class="btn btn-danger" id="confirmOkBtn">تأكيد</button>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<!-- Item Detail Modal -->
+<div class="modal-overlay" id="itemModal" onclick="closeItemModal(event)">
+  <div class="modal modal-center" id="itemModalContent">
+    <div class="modal-handle"></div>
+    <div id="itemModalImg" style="position:relative;"></div>
+    <div class="modal-body">
+      <div class="modal-status-row">
+        <div class="modal-title" id="itemModalName"></div>
+        <div id="itemModalStatus"></div>
+      </div>
+      <div class="modal-desc" id="itemModalDesc"></div>
+      <div class="modal-prices" id="itemModalPrices"></div>
+      <div id="itemModalCal" class="modal-info-row"></div>
+      <div id="itemModalAllergens"></div>
+      <div id="itemModalBadges" style="display:flex;gap:6px;margin-top:10px;flex-wrap:wrap;"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== MAIN SCREEN ===================== -->
+<div class="screen active" id="mainScreen">
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="logo-wrap" id="logoWrap">
+        <div id="headerLogo"></div>
+        <span class="rest-name" id="restName">مطعمنا</span>
+      </div>
+      <div class="header-actions">
+        <div class="lang-toggle">
+          <button class="lang-btn active" id="langBtnAr" onclick="setLang('ar')">AR</button>
+          <button class="lang-btn" id="langBtnEn" onclick="setLang('en')">EN</button>
+        </div>
+        <button class="icon-btn" id="searchBtn" onclick="toggleSearch()" title="Search">🔍</button>
+        <button class="icon-btn" id="darkBtn" onclick="toggleDark()" title="Dark Mode">🌙</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Search Bar -->
+  <div class="search-bar-wrap" id="searchBarWrap">
+    <input class="search-input" id="searchInput" type="text" oninput="doSearch(this.value)">
+  </div>
+
+  <!-- Sort Bar -->
+  <div class="sort-bar">
+    <div class="sort-inner" id="sortInner">
+      <button class="sort-btn active" data-sort="default" onclick="setSort('default',this)"></button>
+      <button class="sort-btn" data-sort="popular" onclick="setSort('popular',this)"></button>
+      <button class="sort-btn" data-sort="priceAsc" onclick="setSort('priceAsc',this)"></button>
+      <button class="sort-btn" data-sort="priceDesc" onclick="setSort('priceDesc',this)"></button>
+    </div>
+  </div>
+
+  <!-- Allergen Banner -->
+  <div class="allergen-banner" id="allergenBanner"></div>
+
+  <!-- Main Content -->
+  <div class="main-content">
+    <div id="offersSection"></div>
+    <div class="section-title" id="catSectionTitle"></div>
+    <div class="cats-grid" id="catsGrid"></div>
+    <div class="section-title" id="itemsSectionTitle"></div>
+    <div class="items-grid" id="itemsGrid"></div>
+    <div id="searchResults" style="display:none;"></div>
+  </div>
+</div>
+
+<!-- ===================== ADMIN PANEL ===================== -->
+<div class="admin-overlay" id="adminPanel">
+  <div class="admin-header">
+    <h1 id="adminTitle">⚙️ لوحة الإدارة</h1>
+    <div class="admin-header-actions">
+      <button class="btn btn-secondary btn-sm" onclick="exportJSON()" id="aBtn-export">📤</button>
+      <button class="btn btn-secondary btn-sm" onclick="document.getElementById('importFile').click()" id="aBtn-import">📥</button>
+      <input type="file" id="importFile" accept=".json" onchange="importJSON(event)">
+      <button class="btn btn-secondary btn-sm" onclick="closeAdmin()" id="aBtn-close">✕</button>
+    </div>
+  </div>
+  <div class="admin-tabs" id="adminTabs">
+    <button class="admin-tab active" onclick="adminTab('general',this)" data-tab="general" id="tab-general">⚙️</button>
+    <button class="admin-tab" onclick="adminTab('categories',this)" data-tab="categories" id="tab-categories">📂</button>
+    <button class="admin-tab" onclick="adminTab('items',this)" data-tab="items" id="tab-items">🍽️</button>
+    <button class="admin-tab" onclick="adminTab('offers',this)" data-tab="offers" id="tab-offers">🎁</button>
+    <button class="admin-tab" onclick="adminTab('export',this)" data-tab="export" id="tab-export">📊</button>
+    <button class="admin-tab" onclick="adminTab('appearance',this)" data-tab="appearance" id="tab-appearance">🎨</button>
+  </div>
+  <div class="admin-content">
+
+    <!-- GENERAL SETTINGS -->
+    <div class="admin-section active" id="sec-general">
+      <div class="stats-row">
+        <div class="stat-card"><div class="stat-num" id="statCats">0</div><div class="stat-label" id="stat-cats-lbl">صنف</div></div>
+        <div class="stat-card"><div class="stat-num" id="statItems">0</div><div class="stat-label" id="stat-items-lbl">منتج</div></div>
+        <div class="stat-card"><div class="stat-num" id="statOffers">0</div><div class="stat-label" id="stat-offers-lbl">عرض</div></div>
+      </div>
+
+      <!-- Restaurant Name - bilingual -->
+      <div class="form-group">
+        <label class="form-label" id="lbl-rest-name-ar">اسم المطعم <span class="lang-badge lang-badge-ar">AR</span></label>
+        <input class="form-input" id="settRestNameAr" placeholder="اسم المطعم بالعربية" oninput="settings.name_ar=this.value;applyRestName();saveSettings()" style="direction:rtl;text-align:right;">
+      </div>
+      <div class="form-group">
+        <label class="form-label" id="lbl-rest-name-en">Restaurant Name <span class="lang-badge lang-badge-en">EN</span></label>
+        <input class="form-input" id="settRestNameEn" placeholder="Restaurant Name in English" oninput="settings.name_en=this.value;applyRestName();saveSettings()" style="direction:ltr;text-align:left;">
+      </div>
+
+      <!-- Logo -->
+      <div class="form-group">
+        <label class="form-label" id="lbl-logo">شعار المطعم / Restaurant Logo</label>
+        <div class="upload-area" onclick="document.getElementById('logoUpload').click()">
+          <img id="logoPreview" class="upload-preview" style="display:none;">
+          <div id="logoPlaceholder">🖼️<br><span style="font-size:13px;color:var(--text2)" id="lbl-upload-logo">اضغط لرفع الشعار</span></div>
+        </div>
+        <input type="file" id="logoUpload" accept="image/*" onchange="uploadLogo(event)">
+      </div>
+
+      <!-- Currency -->
+      <div class="form-group">
+        <label class="form-label" id="lbl-currency">العملة / Currency</label>
+        <select class="form-select" id="settCurrency" onchange="settings.currency=this.value;saveSettings()">
+          <option value="ريال">ريال سعودي (SAR)</option>
+          <option value="$">US Dollar ($)</option>
+          <option value="ر.ي">ريال يمني (YER)</option>
+          <option value="€">Euro (€)</option>
+          <option value="£">Pound (£)</option>
+        </select>
+      </div>
+
+      <hr class="divider">
+      <div class="form-group">
+        <label class="form-label" id="lbl-new-pw">كلمة المرور الجديدة / New Password</label>
+        <input class="form-input" id="newPwInput" type="password" placeholder="أرقام فقط / Numbers only" style="direction:ltr;">
+      </div>
+      <button class="btn btn-primary" onclick="changePassword()" id="btn-change-pw">🔑 تغيير كلمة المرور</button>
+    </div>
+
+    <!-- CATEGORIES -->
+    <div class="admin-section" id="sec-categories">
+      <button class="btn btn-primary btn-full" style="margin-bottom:16px;" onclick="openCatForm()" id="btn-add-cat">➕ إضافة صنف جديد</button>
+      <div id="catsList"></div>
+      <div id="catFormWrap" style="display:none;background:var(--surface);border-radius:20px;border:1.5px solid var(--border);padding:20px;margin-bottom:16px;">
+        <h3 style="font-size:16px;font-weight:800;margin-bottom:14px;" id="catFormTitle">إضافة صنف</h3>
+        <input type="hidden" id="catFormId">
+        <div class="bilingual-fields">
+          <div class="form-group" style="margin-bottom:0;">
+            <label class="form-label">الاسم <span class="lang-badge lang-badge-ar">AR</span></label>
+            <input class="form-input" id="catFormNameAr" placeholder="مثال: المقبلات" style="direction:rtl;text-align:right;">
+          </div>
+          <div class="form-group" style="margin-bottom:0;">
+            <label class="form-label">Name <span class="lang-badge lang-badge-en">EN</span></label>
+            <input class="form-input" id="catFormNameEn" placeholder="e.g. Appetizers" style="direction:ltr;text-align:left;">
+          </div>
+        </div>
+        <div class="form-group" style="margin-top:12px;">
+          <label class="form-label" id="lbl-cat-img">صورة الصنف / Category Image</label>
+          <div class="upload-area" onclick="document.getElementById('catImgUpload').click()">
+            <img id="catImgPreview" class="upload-preview" style="display:none;">
+            <div id="catImgPlaceholder">🖼️<br><span style="font-size:13px;color:var(--text2)" id="lbl-click-img">اضغط لرفع صورة</span></div>
+          </div>
+          <input type="file" id="catImgUpload" accept="image/*" onchange="uploadCatImg(event)">
+        </div>
+        <div style="display:flex;gap:10px;">
+          <button class="btn btn-primary" onclick="saveCat()" id="btn-save-cat">💾 حفظ</button>
+          <button class="btn btn-secondary" onclick="closeCatForm()" id="btn-cancel-cat">إلغاء</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ITEMS -->
+    <div class="admin-section" id="sec-items">
+      <button class="btn btn-primary btn-full" style="margin-bottom:16px;" onclick="openItemForm()" id="btn-add-item">➕ إضافة منتج جديد</button>
+      <div id="itemsList"></div>
+      <div id="itemFormWrap" style="display:none;background:var(--surface);border-radius:20px;border:1.5px solid var(--border);padding:20px;margin-bottom:16px;">
+        <h3 style="font-size:16px;font-weight:800;margin-bottom:14px;" id="itemFormTitle">إضافة منتج</h3>
+        <input type="hidden" id="itemFormId">
+        <div class="form-group">
+          <label class="form-label" id="lbl-item-cat">الصنف / Category</label>
+          <select class="form-select" id="itemFormCat"></select>
+        </div>
+        <div class="bilingual-fields">
+          <div class="form-group" style="margin-bottom:0;">
+            <label class="form-label">الاسم <span class="lang-badge lang-badge-ar">AR</span></label>
+            <input class="form-input" id="itemFormNameAr" placeholder="اسم الوجبة" style="direction:rtl;text-align:right;">
+          </div>
+          <div class="form-group" style="margin-bottom:0;">
+            <label class="form-label">Name <span class="lang-badge lang-badge-en">EN</span></label>
+            <input class="form-input" id="itemFormNameEn" placeholder="Item name" style="direction:ltr;text-align:left;">
+          </div>
+        </div>
+        <div class="bilingual-fields" style="margin-top:12px;">
+          <div class="form-group" style="margin-bottom:0;">
+            <label class="form-label">الوصف <span class="lang-badge lang-badge-ar">AR</span></label>
+            <textarea class="form-input form-textarea" id="itemFormDescAr" placeholder="وصف بالعربية" style="direction:rtl;text-align:right;"></textarea>
+          </div>
+          <div class="form-group" style="margin-bottom:0;">
+            <label class="form-label">Description <span class="lang-badge lang-badge-en">EN</span></label>
+            <textarea class="form-input form-textarea" id="itemFormDescEn" placeholder="Description in English" style="direction:ltr;text-align:left;"></textarea>
+          </div>
+        </div>
+        <div class="form-group" style="margin-top:12px;">
+          <label class="form-label" id="lbl-sizes-prices">الأسعار والأحجام / Sizes & Prices</label>
+          <div class="sizes-grid" id="sizesGrid"></div>
+        </div>
+        <div class="form-group">
+          <label class="form-label" id="lbl-calories">السعرات الحرارية / Calories <span class="form-label-note">(اختياري/optional)</span></label>
+          <input class="form-input" id="itemFormCal" type="number" placeholder="e.g. 450" style="direction:ltr;text-align:left;">
+        </div>
+        <div class="form-group">
+          <label class="form-label" id="lbl-allergens">مسببات الحساسية / Allergens</label>
+          <div class="allergens-grid" id="allergensGrid"></div>
+        </div>
+        <div class="form-group">
+          <label class="form-label" id="lbl-item-img">صورة المنتج / Item Image</label>
+          <div class="upload-area" onclick="document.getElementById('itemImgUpload').click()">
+            <img id="itemImgPreview" class="upload-preview" style="display:none;">
+            <div id="itemImgPlaceholder">🖼️<br><span style="font-size:13px;color:var(--text2)">اضغط لرفع صورة / Click to upload</span></div>
+          </div>
+          <input type="file" id="itemImgUpload" accept="image/*" onchange="uploadItemImg(event)">
+        </div>
+        <div class="form-group">
+          <label class="form-label" id="lbl-item-opts">الخيارات / Options</label>
+          <div id="itemOptsGrid" style="display:flex;flex-direction:column;gap:8px;"></div>
+        </div>
+        <div style="display:flex;gap:10px;">
+          <button class="btn btn-primary" onclick="saveItem()" id="btn-save-item">💾 حفظ</button>
+          <button class="btn btn-secondary" onclick="closeItemForm()" id="btn-cancel-item">إلغاء</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- OFFERS -->
+    <div class="admin-section" id="sec-offers">
+      <button class="btn btn-primary btn-full" style="margin-bottom:16px;" onclick="openOfferForm()" id="btn-add-offer">➕ إضافة عرض جديد</button>
+      <div id="offersList"></div>
+      <div id="offerFormWrap" style="display:none;background:var(--surface);border-radius:20px;border:1.5px solid var(--border);padding:20px;margin-bottom:16px;">
+        <h3 style="font-size:16px;font-weight:800;margin-bottom:14px;" id="offerFormHeader">إضافة عرض</h3>
+        <input type="hidden" id="offerFormId">
+        <div class="bilingual-fields">
+          <div class="form-group" style="margin-bottom:0;">
+            <label class="form-label">العنوان <span class="lang-badge lang-badge-ar">AR</span></label>
+            <input class="form-input" id="offerFormNameAr" placeholder="عرض نهاية الأسبوع" style="direction:rtl;text-align:right;">
+          </div>
+          <div class="form-group" style="margin-bottom:0;">
+            <label class="form-label">Title <span class="lang-badge lang-badge-en">EN</span></label>
+            <input class="form-input" id="offerFormNameEn" placeholder="Weekend Special" style="direction:ltr;text-align:left;">
+          </div>
+        </div>
+        <div class="bilingual-fields" style="margin-top:12px;">
+          <div class="form-group" style="margin-bottom:0;">
+            <label class="form-label">الوصف <span class="lang-badge lang-badge-ar">AR</span></label>
+            <input class="form-input" id="offerFormDescAr" placeholder="وصف العرض" style="direction:rtl;text-align:right;">
+          </div>
+          <div class="form-group" style="margin-bottom:0;">
+            <label class="form-label">Description <span class="lang-badge lang-badge-en">EN</span></label>
+            <input class="form-input" id="offerFormDescEn" placeholder="Offer description" style="direction:ltr;text-align:left;">
+          </div>
+        </div>
+        <div class="form-group" style="margin-top:12px;">
+          <label class="form-label" id="lbl-discount">نسبة الخصم / Discount %</label>
+          <input class="form-input" id="offerFormDiscount" type="number" min="0" max="100" placeholder="20" style="direction:ltr;text-align:left;">
+        </div>
+        <div class="form-group">
+          <label class="form-label" id="lbl-offer-img">صورة العرض / Offer Image</label>
+          <div class="upload-area" onclick="document.getElementById('offerImgUpload').click()">
+            <img id="offerImgPreview" class="upload-preview" style="display:none;">
+            <div id="offerImgPlaceholder">🖼️<br><span style="font-size:13px;color:var(--text2)">اضغط لرفع صورة / Click to upload</span></div>
+          </div>
+          <input type="file" id="offerImgUpload" accept="image/*" onchange="uploadOfferImg(event)">
+        </div>
+        <div class="form-group">
+          <div class="toggle-wrap">
+            <button class="toggle on" id="offerActiveToggle" onclick="this.classList.toggle('on')"></button>
+            <span id="lbl-offer-active" style="font-size:13px;font-weight:600;color:var(--text2)">نشط / Active</span>
+          </div>
+        </div>
+        <div style="display:flex;gap:10px;">
+          <button class="btn btn-primary" onclick="saveOffer()" id="btn-save-offer">💾 حفظ</button>
+          <button class="btn btn-secondary" onclick="closeOfferForm()" id="btn-cancel-offer">إلغاء</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- EXPORT -->
+    <div class="admin-section" id="sec-export">
+      <h3 style="font-size:16px;font-weight:800;margin-bottom:16px;color:var(--text);" id="export-title">📊 تصدير البيانات / Export Data</h3>
+      <div style="display:grid;gap:12px;" id="exportCards"></div>
+    </div>
+
+    <!-- APPEARANCE -->
+    <div class="admin-section" id="sec-appearance">
+      <h3 style="font-size:16px;font-weight:800;margin-bottom:16px;color:var(--text);" id="appearance-title">🎨 إعدادات المظهر / Appearance</h3>
+      <div class="form-group">
+        <label class="form-label" id="lbl-dark-mode">وضع العرض / Display Mode</label>
+        <div class="toggle-wrap">
+          <button class="toggle" id="darkModeToggle" onclick="toggleDark()"></button>
+          <span id="lbl-dark-label" style="font-size:13px;font-weight:600;color:var(--text2)">الوضع الليلي / Dark Mode</span>
+        </div>
+      </div>
+      <hr class="divider">
+      <h4 style="font-size:14px;font-weight:700;margin-bottom:12px;color:var(--text2);" id="lbl-colors">الألوان / Colors</h4>
+      <div class="color-grid" id="colorGrid"></div>
+      <div style="margin-top:16px;display:flex;gap:8px;flex-wrap:wrap;">
+        <button class="btn btn-secondary" onclick="resetColors()" id="btn-reset-colors">↩️ إعادة تعيين</button>
+        <button class="btn btn-primary" onclick="saveColors()" id="btn-save-colors">💾 حفظ الألوان</button>
+      </div>
+    </div>
+
+  </div><!-- end admin-content -->
+</div><!-- end admin-overlay -->
+
+<!-- Fullscreen FAB -->
+<button class="fullscreen-fab" onclick="toggleFullscreen()" id="fabFullscreen" title="Fullscreen">⛶</button>
+
+<script>
+'use strict';
+
+// ============================================================
+// i18n TRANSLATIONS
+// ============================================================
+const T = {
+  ar: {
+    // Page
+    pageTitle: 'قائمة المطعم',
+    adminTitle: '⚙️ لوحة الإدارة',
+    // Header
+    searchPlaceholder: 'ابحث عن وجبة أو مشروب...',
+    allergenBanner: '⚠️ تنبيه: بعض الأصناف قد تحتوي على مسببات الحساسية. يُرجى الاستفسار قبل الطلب.',
+    // Sort
+    sortDefault: 'الافتراضي',
+    sortPopular: 'الأكثر مبيعاً',
+    sortPriceAsc: 'السعر: الأقل',
+    sortPriceDesc: 'السعر: الأعلى',
+    // Sections
+    allItems: 'جميع الأصناف',
+    categories: 'الأصناف',
+    specialOffers: 'العروض الخاصة',
+    // Item card
+    cal: 'سعرة حرارية',
+    available: '✅ متوفر',
+    unavailable: '❌ غير متوفر',
+    noPrices: 'لا توجد أسعار متاحة',
+    // Badges
+    badgeNew: 'جديد',
+    badgePopular: '⭐ الأكثر مبيعاً',
+    badgeUnavailable: 'غير متوفر',
+    allergenLabel: 'مسببات الحساسية:',
+    // Allergens
+    nuts: '🥜 المكسرات',
+    dairy: '🥛 الألبان',
+    gluten: '🌾 الغلوتين',
+    eggs: '🥚 البيض',
+    seafood: '🦐 المأكولات البحرية',
+    // Password
+    pwTitle: 'لوحة الإدارة',
+    pwSubtitle: 'أدخل كلمة المرور للوصول',
+    pwWrong: '❌ كلمة مرور خاطئة',
+    pwClear: 'مسح',
+    pwCancel: 'إلغاء',
+    // Admin tabs
+    tabGeneral: '⚙️ عام',
+    tabCats: '📂 الأصناف',
+    tabItems: '🍽️ المنتجات',
+    tabOffers: '🎁 العروض',
+    tabExport: '📊 تصدير',
+    tabAppearance: '🎨 المظهر',
+    // Admin stats
+    statCats: 'صنف',
+    statItems: 'منتج',
+    statOffers: 'عرض نشط',
+    // Admin general
+    btnExport: '📤 تصدير',
+    btnImport: '📥 استيراد',
+    btnClose: '✕ إغلاق',
+    // Categories admin
+    addCat: '➕ إضافة صنف جديد',
+    editCat: 'تعديل صنف',
+    items_count: 'منتج',
+    // Items admin
+    addItem: '➕ إضافة منتج جديد',
+    editItem: 'تعديل منتج',
+    optNew: '🆕 جديد',
+    optPopular: '⭐ الأكثر مبيعاً',
+    optUnavailable: '❌ غير متوفر',
+    // Offers
+    addOffer: '➕ إضافة عرض جديد',
+    editOffer: 'تعديل عرض',
+    discount: 'خصم',
+    // Sizes
+    size_single: 'نفر',
+    size_half: 'نصف كيلو',
+    size_kilo: 'كيلو',
+    size_piece: 'حبة',
+    size_halfPiece: 'نصف حبة',
+    size_small: 'صغير',
+    size_medium: 'وسط',
+    size_large: 'كبير',
+    // Buttons
+    save: '💾 حفظ',
+    cancel: 'إلغاء',
+    edit: '✏️',
+    delete: '🗑️',
+    confirmOk: 'تأكيد',
+    // Confirm
+    confirmDeleteCat: 'حذف الصنف',
+    confirmDeleteCatMsg: 'سيتم حذف الصنف وجميع منتجاته. هل تريد المتابعة؟',
+    confirmDeleteItem: 'حذف المنتج',
+    confirmDeleteItemMsg: 'هل تريد حذف هذا المنتج نهائياً؟',
+    confirmDeleteOffer: 'حذف العرض',
+    confirmDeleteOfferMsg: 'هل تريد حذف هذا العرض نهائياً؟',
+    confirmImport: 'استيراد البيانات',
+    confirmImportMsg: 'سيتم استبدال جميع البيانات الحالية. هل تريد المتابعة؟',
+    // Toasts
+    toastSaved: '✅ تم الحفظ بنجاح',
+    toastDeleted: '✅ تم الحذف',
+    toastImported: '✅ تم الاستيراد بنجاح',
+    toastExported: '✅ تم التصدير',
+    toastExporting: '⏳ جاري التصدير...',
+    toastPwChanged: '✅ تم تغيير كلمة المرور',
+    toastPwError: '❌ كلمة المرور يجب أن تكون أرقاماً فقط',
+    toastEnterName: '❌ أدخل الاسم',
+    toastEnterItemName: '❌ أدخل اسم المنتج',
+    toastSelectCat: '❌ اختر صنفاً',
+    toastNeedSize: '❌ يجب تفعيل حجم واحد على الأقل مع سعره',
+    toastInvalidFile: '❌ ملف JSON غير صالح',
+    toastColorsReset: '✅ تمت إعادة تعيين الألوان',
+    toastColorsSaved: '✅ تم حفظ الألوان',
+    toastExportFailed: '❌ فشل التصدير',
+    toastEnterPrice: '❌ أدخل سعراً صحيحاً لـ',
+    // Export section
+    exportPdfTitle: '📄 تصدير PDF',
+    exportPdfDesc: 'تصدير القائمة كاملة بصيغة PDF',
+    exportImgTitle: '🖼️ تصدير صورة',
+    exportImgDesc: 'تصدير القائمة كصورة PNG',
+    exportCsvTitle: '📊 تصدير Excel (CSV)',
+    exportCsvDesc: 'تصدير بيانات المنتجات بصيغة CSV',
+    exportJsonTitle: '🔄 نسخة احتياطية JSON',
+    exportJsonDesc: 'تصدير جميع البيانات كملف JSON',
+    importJsonTitle: '📥 استيراد بيانات',
+    importJsonDesc: 'استيراد بيانات من ملف JSON',
+    // Color labels
+    colorPrimary: 'اللون الرئيسي',
+    colorAccent: 'لون التمييز',
+    colorBg: 'خلفية الصفحة',
+    colorSurface: 'خلفية البطاقات',
+    resetColors: '↩️ إعادة تعيين',
+    saveColors: '💾 حفظ الألوان',
+    // Search
+    searchResults: 'نتائج البحث',
+    noResults: 'لم يتم العثور على نتائج لـ',
+    noItems: 'لا توجد أصناف في هذا القسم',
+    noCats: 'لا توجد أصناف بعد',
+    noOffers: 'لا توجد عروض بعد',
+    noItemsAdmin: 'لا توجد منتجات بعد',
+    // All
+    all: 'الكل',
+    items: 'منتج',
+    uploadLogo: 'اضغط لرفع الشعار',
+    clickUpload: 'اضغط لرفع صورة',
+    fullscreen: 'ملء الشاشة',
+    changePw: '🔑 تغيير كلمة المرور',
+    activeOffer: 'نشط',
+    csvHeader: 'الاسم,الوصف,الصنف,السعر الأدنى,السعرات,الأحجام المتاحة',
+  },
+  en: {
+    pageTitle: 'Restaurant Menu',
+    adminTitle: '⚙️ Admin Panel',
+    searchPlaceholder: 'Search for food or drinks...',
+    allergenBanner: '⚠️ Warning: Some items may contain allergens. Please inquire before ordering.',
+    sortDefault: 'Default',
+    sortPopular: 'Best Selling',
+    sortPriceAsc: 'Price: Low to High',
+    sortPriceDesc: 'Price: High to Low',
+    allItems: 'All Items',
+    categories: 'Categories',
+    specialOffers: 'Special Offers',
+    cal: 'calories',
+    available: '✅ Available',
+    unavailable: '❌ Unavailable',
+    noPrices: 'No prices available',
+    badgeNew: 'New',
+    badgePopular: '⭐ Best Seller',
+    badgeUnavailable: 'Unavailable',
+    allergenLabel: 'Allergens:',
+    nuts: '🥜 Nuts',
+    dairy: '🥛 Dairy',
+    gluten: '🌾 Gluten',
+    eggs: '🥚 Eggs',
+    seafood: '🦐 Seafood',
+    pwTitle: 'Admin Panel',
+    pwSubtitle: 'Enter password to continue',
+    pwWrong: '❌ Wrong password',
+    pwClear: 'Clear',
+    pwCancel: 'Cancel',
+    tabGeneral: '⚙️ General',
+    tabCats: '📂 Categories',
+    tabItems: '🍽️ Items',
+    tabOffers: '🎁 Offers',
+    tabExport: '📊 Export',
+    tabAppearance: '🎨 Appearance',
+    statCats: 'Categories',
+    statItems: 'Items',
+    statOffers: 'Active Offers',
+    btnExport: '📤 Export',
+    btnImport: '📥 Import',
+    btnClose: '✕ Close',
+    addCat: '➕ Add New Category',
+    editCat: 'Edit Category',
+    items_count: 'items',
+    addItem: '➕ Add New Item',
+    editItem: 'Edit Item',
+    optNew: '🆕 New',
+    optPopular: '⭐ Best Seller',
+    optUnavailable: '❌ Unavailable',
+    addOffer: '➕ Add New Offer',
+    editOffer: 'Edit Offer',
+    discount: 'discount',
+    size_single: 'Single Piece',
+    size_half: 'Half Kilo',
+    size_kilo: 'Kilo',
+    size_piece: 'Piece',
+    size_halfPiece: 'Half Piece',
+    size_small: 'Small',
+    size_medium: 'Medium',
+    size_large: 'Large',
+    save: '💾 Save',
+    cancel: 'Cancel',
+    edit: '✏️',
+    delete: '🗑️',
+    confirmOk: 'Confirm',
+    confirmDeleteCat: 'Delete Category',
+    confirmDeleteCatMsg: 'This will delete the category and all its items. Continue?',
+    confirmDeleteItem: 'Delete Item',
+    confirmDeleteItemMsg: 'Are you sure you want to permanently delete this item?',
+    confirmDeleteOffer: 'Delete Offer',
+    confirmDeleteOfferMsg: 'Are you sure you want to permanently delete this offer?',
+    confirmImport: 'Import Data',
+    confirmImportMsg: 'This will replace all current data. Continue?',
+    toastSaved: '✅ Saved successfully',
+    toastDeleted: '✅ Deleted',
+    toastImported: '✅ Data imported successfully',
+    toastExported: '✅ Exported successfully',
+    toastExporting: '⏳ Exporting...',
+    toastPwChanged: '✅ Password changed successfully',
+    toastPwError: '❌ Password must be numbers only',
+    toastEnterName: '❌ Please enter a name',
+    toastEnterItemName: '❌ Please enter item name',
+    toastSelectCat: '❌ Please select a category',
+    toastNeedSize: '❌ Enable at least one size with a valid price',
+    toastInvalidFile: '❌ Invalid JSON file',
+    toastColorsReset: '✅ Colors reset to defaults',
+    toastColorsSaved: '✅ Colors saved',
+    toastExportFailed: '❌ Export failed',
+    toastEnterPrice: '❌ Enter a valid price for',
+    exportPdfTitle: '📄 Export PDF',
+    exportPdfDesc: 'Export the full menu as a PDF file',
+    exportImgTitle: '🖼️ Export Image',
+    exportImgDesc: 'Export menu as a PNG image',
+    exportCsvTitle: '📊 Export Excel (CSV)',
+    exportCsvDesc: 'Export item data as CSV',
+    exportJsonTitle: '🔄 JSON Backup',
+    exportJsonDesc: 'Export all data as a JSON file',
+    importJsonTitle: '📥 Import Data',
+    importJsonDesc: 'Import data from a JSON file',
+    colorPrimary: 'Primary Color',
+    colorAccent: 'Accent Color',
+    colorBg: 'Page Background',
+    colorSurface: 'Card Background',
+    resetColors: '↩️ Reset Colors',
+    saveColors: '💾 Save Colors',
+    searchResults: 'Search Results',
+    noResults: 'No results found for',
+    noItems: 'No items in this category',
+    noCats: 'No categories yet',
+    noOffers: 'No offers yet',
+    noItemsAdmin: 'No items yet',
+    all: 'All',
+    items: 'items',
+    uploadLogo: 'Click to upload logo',
+    clickUpload: 'Click to upload image',
+    fullscreen: 'Fullscreen',
+    changePw: '🔑 Change Password',
+    activeOffer: 'Active',
+    csvHeader: 'Name,Description,Category,Min Price,Calories,Available Sizes',
+  }
+};
+
+// ============================================================
+// SIZES DEFINITION — 8 total (original 5 + new 3)
+// ============================================================
+const SIZES = [
+  { key: 'single',    ar: 'نفر ', en: 'Single Piece'  },
+  { key: 'half',      ar: 'نصف كيلو',   en: 'Half Kilo'     },
+  { key: 'kilo',      ar: 'كيلو',        en: 'Kilo'          },
+  { key: 'piece',     ar: 'حبة',         en: 'Piece'         },
+  { key: 'halfPiece', ar: 'نصف حبة',    en: 'Half Piece'    },
+  { key: 'small',     ar: 'صغير',        en: 'Small'         },
+  { key: 'medium',    ar: 'وسط',         en: 'Medium'        },
+  { key: 'large',     ar: 'كبير',        en: 'Large'         },
+];
+
+// ============================================================
+// STATE
+// ============================================================
+let db = null;
+const DB_NAME  = 'RestaurantMenuDB';
+const DB_VERSION = 2; // bump version for safe migration
+
+let lang = 'ar'; // 'ar' | 'en'
+let settings = { name_ar: 'مطعمنا', name_en: 'Our Restaurant', currency: 'ريال', password: '1234', darkMode: false };
+let categories = [];
+let items      = [];
+let offers     = [];
+let currentSort = 'default';
+let currentCat  = null;
+let searchOpen  = false;
+let pwInput     = '';
+let tempCatImg  = null;
+let tempItemImg = null;
+let tempOfferImg = null;
+let longPressTimer = null;
+let confirmCallback = null;
+
+// Translation helper
+function t(key) { return (T[lang] && T[lang][key]) || T['ar'][key] || key; }
+function getLang(obj, field) {
+  // Bilingual field getter with fallback
+  if (lang === 'en' && obj[field + '_en']) return obj[field + '_en'];
+  return obj[field + '_ar'] || obj[field] || ''; // fallback to _ar or legacy field
+}
+
+// ============================================================
+// IndexedDB
+// ============================================================
+function initDB() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(DB_NAME, DB_VERSION);
+    req.onupgradeneeded = e => {
+      const d = e.target.result;
+      if (!d.objectStoreNames.contains('images')) d.createObjectStore('images', { keyPath: 'key' });
+    };
+    req.onsuccess = e => { db = e.target.result; resolve(); };
+    req.onerror   = () => reject(req.error);
+  });
+}
+function saveImgDB(key, data) {
+  return new Promise(resolve => {
+    if (!db || !data) return resolve();
+    const tx = db.transaction('images', 'readwrite');
+    tx.objectStore('images').put({ key, data });
+    tx.oncomplete = resolve;
+    tx.onerror    = resolve;
+  });
+}
+function getImgDB(key) {
+  return new Promise(resolve => {
+    if (!db || !key) return resolve(null);
+    const tx = db.transaction('images', 'readonly');
+    const req = tx.objectStore('images').get(key);
+    req.onsuccess = () => resolve(req.result ? req.result.data : null);
+    req.onerror   = () => resolve(null);
+  });
+}
+function delImgDB(key) {
+  return new Promise(resolve => {
+    if (!db || !key) return resolve();
+    const tx = db.transaction('images', 'readwrite');
+    tx.objectStore('images').delete(key);
+    tx.oncomplete = resolve;
+    tx.onerror    = resolve;
+  });
+}
+
+// ============================================================
+// LocalStorage Persistence
+// ============================================================
+function saveSettings()  { localStorage.setItem('menu_settings',   JSON.stringify(settings));  }
+function saveCategories(){ localStorage.setItem('menu_categories',  JSON.stringify(categories)); }
+function saveItems()     { localStorage.setItem('menu_items',       JSON.stringify(items));      }
+function saveOffers()    { localStorage.setItem('menu_offers',      JSON.stringify(offers));     }
+
+function loadData() {
+  try { settings   = { ...settings,   ...JSON.parse(localStorage.getItem('menu_settings'))   }; } catch(e){}
+  try { categories = JSON.parse(localStorage.getItem('menu_categories')) || []; } catch(e){}
+  try { items      = JSON.parse(localStorage.getItem('menu_items'))      || []; } catch(e){}
+  try { offers     = JSON.parse(localStorage.getItem('menu_offers'))     || []; } catch(e){}
+}
+
+// ============================================================
+// DATA MIGRATION — upgrade legacy single-language fields
+// ============================================================
+function migrateLegacyData() {
+  // Migrate settings name
+  if (settings.name && !settings.name_ar) {
+    settings.name_ar = settings.name;
+    if (!settings.name_en) settings.name_en = settings.name;
+  }
+  // Migrate categories
+  categories = categories.map(c => {
+    if (!c.name_ar) c.name_ar = c.name || '';
+    if (!c.name_en) c.name_en = c.name || '';
+    return c;
+  });
+  // Migrate items
+  items = items.map(it => {
+    if (!it.name_ar)  it.name_ar  = it.name  || '';
+    if (!it.name_en)  it.name_en  = it.name  || '';
+    if (!it.desc_ar)  it.desc_ar  = it.desc  || '';
+    if (!it.desc_en)  it.desc_en  = it.desc  || '';
+    // Ensure all 8 size keys exist
+    SIZES.forEach(s => {
+      if (!it.sizes[s.key]) it.sizes[s.key] = { enabled: false, price: 0 };
+    });
+    return it;
+  });
+  // Migrate offers
+  offers = offers.map(o => {
+    if (!o.title_ar) o.title_ar = o.title || '';
+    if (!o.title_en) o.title_en = o.title || '';
+    if (!o.desc_ar)  o.desc_ar  = o.desc  || '';
+    if (!o.desc_en)  o.desc_en  = o.desc  || '';
+    return o;
+  });
+  saveSettings(); saveCategories(); saveItems(); saveOffers();
+}
+
+// ============================================================
+// DEFAULT DATA (first run)
+// ============================================================
+function loadDefaults() {
+  settings = { name_ar: 'مطعم الأصالة', name_en: 'Al Asala Restaurant', currency: 'ريال', password: '1234', darkMode: false };
+  categories = [
+    { id:'cat1', name_ar:'المشويات',  name_en:'Grills',      imgKey:null, emoji:'🔥' },
+    { id:'cat2', name_ar:'المقبلات',  name_en:'Appetizers',  imgKey:null, emoji:'🥗' },
+    { id:'cat3', name_ar:'المشروبات', name_en:'Drinks',      imgKey:null, emoji:'🥤' },
+    { id:'cat4', name_ar:'الحلويات',  name_en:'Desserts',    imgKey:null, emoji:'🍰' },
+  ];
+  const mkSizes = (enabled) => {
+    const s = {};
+    SIZES.forEach(sz => { s[sz.key] = { enabled: false, price: 0 }; });
+    Object.entries(enabled).forEach(([k,v]) => { s[k] = { enabled: true, price: v }; });
+    return s;
+  };
+  items = [
+    { id:'i1', catId:'cat1', name_ar:'شاورما دجاج', name_en:'Chicken Shawarma',
+      desc_ar:'شاورما دجاج طازج مع صوص الثوم والخضروات المشكلة',
+      desc_en:'Fresh chicken shawarma with garlic sauce and mixed vegetables',
+      sizes: mkSizes({ single:25, half:80, kilo:150 }),
+      calories:450, allergens:['gluten','dairy'], imgKey:null, emoji:'🌯', isNew:false, isPopular:true, isUnavailable:false },
+    { id:'i2', catId:'cat1', name_ar:'مشاوي مشكلة', name_en:'Mixed Grill',
+      desc_ar:'تشكيلة رائعة من اللحوم المشوية مع الخبز العربي والسلطة',
+      desc_en:'A magnificent selection of grilled meats with Arabic bread and salad',
+      sizes: mkSizes({ half:95, kilo:180 }),
+      calories:650, allergens:[], imgKey:null, emoji:'🥩', isNew:true, isPopular:true, isUnavailable:false },
+    { id:'i3', catId:'cat1', name_ar:'دجاج مشوي كامل', name_en:'Whole Grilled Chicken',
+      desc_ar:'دجاج مشوي على الفحم بتتبيلة خاصة',
+      desc_en:'Charcoal-grilled chicken with special marinade',
+      sizes: mkSizes({ single:45, half:30 }),
+      calories:520, allergens:[], imgKey:null, emoji:'🍗', isNew:false, isPopular:false, isUnavailable:false },
+    { id:'i4', catId:'cat2', name_ar:'حمص بالزيت', name_en:'Hummus with Olive Oil',
+      desc_ar:'حمص ناعم مع زيت الزيتون والبقدونس والبابريكا',
+      desc_en:'Smooth hummus with olive oil, parsley and paprika',
+      sizes: mkSizes({ small:10, medium:15, large:22 }),
+      calories:200, allergens:['nuts'], imgKey:null, emoji:'🫘', isNew:false, isPopular:true, isUnavailable:false },
+    { id:'i5', catId:'cat2', name_ar:'سلطة فتوش', name_en:'Fattoush Salad',
+      desc_ar:'سلطة طازجة بالخضروات والخبز المحمص وصلصة الليمون',
+      desc_en:'Fresh salad with vegetables, toasted bread and lemon dressing',
+      sizes: mkSizes({ small:12, large:20 }),
+      calories:150, allergens:['gluten'], imgKey:null, emoji:'🥗', isNew:true, isPopular:false, isUnavailable:false },
+    { id:'i6', catId:'cat3', name_ar:'عصير ليمون بالنعنع', name_en:'Mint Lemonade',
+      desc_ar:'عصير ليمون طازج مع النعنع والثلج المجروش',
+      desc_en:'Fresh lemonade with mint and crushed ice',
+      sizes: mkSizes({ single:10 }),
+      calories:80, allergens:[], imgKey:null, emoji:'🍋', isNew:false, isPopular:true, isUnavailable:false },
+    { id:'i7', catId:'cat3', name_ar:'شاي عربي', name_en:'Arabic Tea',
+      desc_ar:'شاي أسمر بالهيل والزعفران والقرنفل',
+      desc_en:'Brown tea with cardamom, saffron and cloves',
+      sizes: mkSizes({ small:5, large:8 }),
+      calories:20, allergens:[], imgKey:null, emoji:'🫖', isNew:false, isPopular:false, isUnavailable:false },
+    { id:'i8', catId:'cat4', name_ar:'كنافة بالقشطة', name_en:'Kunafa with Cream',
+      desc_ar:'كنافة شعر لذيذة محشوة بالقشطة الطازجة والعسل',
+      desc_en:'Delicious shredded kunafa filled with fresh cream and honey',
+      sizes: mkSizes({ single:20, piece:5 }),
+      calories:380, allergens:['gluten','dairy','eggs'], imgKey:null, emoji:'🍯', isNew:true, isPopular:true, isUnavailable:false },
+  ];
+  offers = [
+    { id:'o1', title_ar:'عرض الوجبة الكاملة', title_en:'Full Meal Deal',
+      desc_ar:'وجبة + مشروب + مقبلة بسعر مميز', desc_en:'Meal + drink + appetizer at a special price',
+      discount:20, imgKey:null, emoji:'🎁', active:true },
+    { id:'o2', title_ar:'عرض الكيلو', title_en:'Kilo Special',
+      desc_ar:'كيلو مشاوي مشكلة بسعر مخفض', desc_en:'Kilo of mixed grills at reduced price',
+      discount:15, imgKey:null, emoji:'🔥', active:true },
+  ];
+  saveSettings(); saveCategories(); saveItems(); saveOffers();
+}
+
+// ============================================================
+// LANGUAGE SYSTEM
+// ============================================================
+function setLang(l, persist = true) {
+  lang = l;
+  const html = document.getElementById('htmlRoot');
+  html.setAttribute('lang', l);
+  html.setAttribute('dir', l === 'ar' ? 'rtl' : 'ltr');
+  document.getElementById('langBtnAr').classList.toggle('active', l === 'ar');
+  document.getElementById('langBtnEn').classList.toggle('active', l === 'en');
+  if (persist) { settings.lang = l; saveSettings(); }
+  applyTranslations();
+  renderAll();
+}
+
+function applyTranslations() {
+  document.getElementById('pageTitle').textContent = t('pageTitle');
+  document.getElementById('adminTitle').textContent = t('adminTitle');
+  // Tabs
+  const tabKeys = ['general','categories','items','offers','export','appearance'];
+  const tabTKeys = ['tabGeneral','tabCats','tabItems','tabOffers','tabExport','tabAppearance'];
+  tabKeys.forEach((k,i) => { const el = document.getElementById('tab-'+k); if(el) el.textContent = t(tabTKeys[i]); });
+  // Sort buttons
+  const sortMap = { default:'sortDefault', popular:'sortPopular', priceAsc:'sortPriceAsc', priceDesc:'sortPriceDesc' };
+  document.querySelectorAll('.sort-btn[data-sort]').forEach(btn => {
+    btn.textContent = t(sortMap[btn.dataset.sort] || btn.dataset.sort);
+  });
+  // Search placeholder
+  const si = document.getElementById('searchInput');
+  if (si) si.placeholder = t('searchPlaceholder');
+  // Allergen banner
+  document.getElementById('allergenBanner').textContent = t('allergenBanner');
+  // Section titles
+  document.getElementById('catSectionTitle').textContent = t('categories');
+  const its = document.getElementById('itemsSectionTitle');
+  if (its) {
+    const cat = categories.find(c => c.id === currentCat);
+    its.textContent = cat ? getLang(cat, 'name') : t('allItems');
+  }
+  // Password overlay
+  document.getElementById('pw-title').textContent    = t('pwTitle');
+  document.getElementById('pw-subtitle').textContent = t('pwSubtitle');
+  document.getElementById('pw-clear').textContent    = t('pwClear');
+  document.getElementById('pw-cancel').textContent   = t('pwCancel');
+  // Confirm btns
+  document.getElementById('confirmCancelBtn').textContent = t('cancel');
+  document.getElementById('confirmOkBtn').textContent     = t('confirmOk');
+  // Admin header btns
+  document.getElementById('aBtn-export').textContent = t('btnExport');
+  document.getElementById('aBtn-import').textContent = t('btnImport');
+  document.getElementById('aBtn-close').textContent  = t('btnClose');
+  // Stats labels
+  document.getElementById('stat-cats-lbl').textContent   = t('statCats');
+  document.getElementById('stat-items-lbl').textContent  = t('statItems');
+  document.getElementById('stat-offers-lbl').textContent = t('statOffers');
+  // Add buttons
+  const bmap = {
+    'btn-add-cat':'addCat','btn-add-item':'addItem','btn-add-offer':'addOffer',
+    'btn-save-cat':'save','btn-cancel-cat':'cancel',
+    'btn-save-item':'save','btn-cancel-item':'cancel',
+    'btn-save-offer':'save','btn-cancel-offer':'cancel',
+    'btn-change-pw':'changePw',
+    'btn-reset-colors':'resetColors','btn-save-colors':'saveColors'
+  };
+  Object.entries(bmap).forEach(([id,tk]) => { const el=document.getElementById(id); if(el) el.textContent=t(tk); });
+  // Logo upload placeholder
+  const lpu = document.getElementById('lbl-upload-logo');
+  if (lpu) lpu.textContent = t('uploadLogo');
+  const cpu = document.getElementById('lbl-click-img');
+  if (cpu) cpu.textContent = t('clickUpload');
+  // FAB
+  document.getElementById('fabFullscreen').title = t('fullscreen');
+  // Export cards
+  renderExportCards();
+  // Color grid
+  renderColorGrid();
+  // Allergens in item form (rebuild)
+  rebuildAllergensForm();
+  // Item options
+  rebuildItemOpts();
+}
+
+// ============================================================
+// HEADER & NAME
+// ============================================================
+async function renderHeader() {
+  const logoEl = document.getElementById('headerLogo');
+  const img = settings.logoKey ? await getImgDB(settings.logoKey) : null;
+  const name = getLang(settings,'name') || settings.name_ar || 'مطعم';
+  if (img) {
+    logoEl.innerHTML = `<img src="${img}" class="logo-img" alt="${name}">`;
+  } else {
+    logoEl.innerHTML = `<div class="logo-placeholder">${(name)[0]}</div>`;
+  }
+  document.getElementById('restName').textContent = name;
+}
+function applyRestName() {
+  const name = lang === 'en' ? (settings.name_en || settings.name_ar) : settings.name_ar;
+  document.getElementById('restName').textContent = name;
+  const ph = document.getElementById('headerLogo').querySelector('.logo-placeholder');
+  if (ph) ph.textContent = (name||'م')[0];
+}
+
+// ============================================================
+// RENDER: OFFERS
+// ============================================================
+async function renderOffers() {
+  const sec = document.getElementById('offersSection');
+  const active = offers.filter(o => o.active);
+  if (!active.length) { sec.innerHTML = ''; return; }
+  let html = `<div class="section-title">${t('specialOffers')}</div><div class="offers-slider">`;
+  for (const o of active) {
+    const img = o.imgKey ? await getImgDB(o.imgKey) : null;
+    const title = getLang(o,'title');
+    const desc  = getLang(o,'desc');
+    html += `<div class="offer-card">
+      ${img ? `<img src="${img}" class="offer-img" alt="${title}">` : `<div class="offer-img-placeholder">${o.emoji||'🎁'}</div>`}
+      <div class="offer-body">
+        <div class="offer-badge">-${o.discount}%</div>
+        <div class="offer-title">${title}</div>
+        ${desc ? `<div class="offer-desc">${desc}</div>` : ''}
+      </div>
+    </div>`;
+  }
+  html += `</div>`;
+  sec.innerHTML = html;
+}
+
+// ============================================================
+// RENDER: CATEGORIES
+// ============================================================
+async function renderCategories() {
+  const grid = document.getElementById('catsGrid');
+  const total = items.length;
+  let html = `<div class="cat-card ${!currentCat?'active':''}" onclick="filterCat(null)">
+    <div class="cat-img-placeholder">🍽️</div>
+    <div class="cat-info">
+      <div class="cat-name">${t('all')}</div>
+      <div class="cat-count">${total} ${t('items')}</div>
+    </div>
+  </div>`;
+  for (const cat of categories) {
+    const img   = cat.imgKey ? await getImgDB(cat.imgKey) : null;
+    const count = items.filter(i => i.catId === cat.id).length;
+    const name  = getLang(cat,'name');
+    html += `<div class="cat-card ${currentCat===cat.id?'active':''}" onclick="filterCat('${cat.id}')">
+      ${img ? `<img src="${img}" class="cat-img" alt="${name}">` : `<div class="cat-img-placeholder">${cat.emoji||'📂'}</div>`}
+      <div class="cat-info">
+        <div class="cat-name">${name}</div>
+        <div class="cat-count">${count} ${t('items')}</div>
+      </div>
+    </div>`;
+  }
+  grid.innerHTML = html;
+}
+
+// ============================================================
+// RENDER: ITEMS
+// ============================================================
+async function renderItems(list) {
+  const grid = document.getElementById('itemsGrid');
+  if (!list || !list.length) {
+    grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1"><div class="icon">🍽️</div><p>${t('noItems')}</p></div>`;
+    return;
+  }
+  let html = '';
+  for (const item of list) {
+    const img = item.imgKey ? await getImgDB(item.imgKey) : null;
+    const enabledSizes = SIZES.filter(s => item.sizes[s.key]?.enabled);
+    const priceChips = enabledSizes.slice(0,3).map(s =>
+      `<div class="price-chip">${lang==='en'?s.en:s.ar}: <span>${item.sizes[s.key].price}</span></div>`
+    ).join('');
+    const name = getLang(item,'name');
+    const desc = getLang(item,'desc');
+    const badges = [
+      item.isNew        ? `<span class="badge badge-new">${t('badgeNew')}</span>` : '',
+      item.isPopular    ? `<span class="badge badge-popular">${t('badgePopular')}</span>` : '',
+      item.isUnavailable? `<span class="badge badge-unavailable">${t('badgeUnavailable')}</span>` : ''
+    ].join('');
+    html += `<div class="item-card" onclick="openItemModal('${item.id}')">
+      <div class="item-img-wrap">
+        ${img ? `<img src="${img}" class="item-img" alt="${name}">` : `<div class="item-img-placeholder">${item.emoji||'🍽️'}</div>`}
+        <div class="item-badges">${badges}</div>
+      </div>
+      <div class="item-body">
+        <div class="item-name">${name}</div>
+        ${desc ? `<div class="item-desc">${desc}</div>` : ''}
+        <div class="item-prices">${priceChips}</div>
+        ${item.calories ? `<div class="item-cal">🔥 ${item.calories} ${t('cal')}</div>` : ''}
+      </div>
+    </div>`;
+  }
+  grid.innerHTML = html;
+}
+
+// ============================================================
+// SORTING & FILTERING
+// ============================================================
+function getMinPrice(item) {
+  const prices = SIZES.filter(s => item.sizes[s.key]?.enabled).map(s => item.sizes[s.key].price);
+  return prices.length ? Math.min(...prices) : 9999;
+}
+function getSortedItems(list) {
+  const sorted = [...list];
+  if (currentSort==='popular')   sorted.sort((a,b)=>(b.isPopular?1:0)-(a.isPopular?1:0));
+  else if (currentSort==='priceAsc')  sorted.sort((a,b)=>getMinPrice(a)-getMinPrice(b));
+  else if (currentSort==='priceDesc') sorted.sort((a,b)=>getMinPrice(b)-getMinPrice(a));
+  return sorted;
+}
+function filterCat(catId) {
+  currentCat = catId;
+  document.getElementById('searchResults').style.display = 'none';
+  document.getElementById('itemsGrid').style.display = 'grid';
+  renderAll();
+}
+function setSort(type, btn) {
+  currentSort = type;
+  document.querySelectorAll('.sort-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  const list = currentCat ? items.filter(i => i.catId===currentCat) : items;
+  renderItems(getSortedItems(list));
+}
+
+// ============================================================
+// SEARCH
+// ============================================================
+function toggleSearch() {
+  searchOpen = !searchOpen;
+  document.getElementById('searchBarWrap').classList.toggle('open', searchOpen);
+  if (searchOpen) document.getElementById('searchInput').focus();
+  else { document.getElementById('searchInput').value=''; showAllItems(); }
+}
+function showAllItems() {
+  document.getElementById('searchResults').style.display = 'none';
+  document.getElementById('itemsGrid').style.display = 'grid';
+  document.getElementById('itemsSectionTitle').style.display = '';
+}
+async function doSearch(query) {
+  if (!query.trim()) { showAllItems(); return; }
+  const q = query.toLowerCase();
+  const results = items.filter(i => {
+    const name = (i.name_ar||'').toLowerCase() + ' ' + (i.name_en||'').toLowerCase();
+    const desc = (i.desc_ar||'').toLowerCase() + ' ' + (i.desc_en||'').toLowerCase();
+    return name.includes(q) || desc.includes(q);
+  });
+  document.getElementById('itemsGrid').style.display = 'none';
+  document.getElementById('itemsSectionTitle').style.display = 'none';
+  const srDiv = document.getElementById('searchResults');
+  srDiv.style.display = 'block';
+  if (!results.length) {
+    srDiv.innerHTML = `<div class="empty-state"><div class="icon">🔍</div><p>${t('noResults')} "${query}"</p></div>`;
+    return;
+  }
+  srDiv.innerHTML = `<div class="section-title">${t('searchResults')} (${results.length})</div><div class="items-grid" id="searchItemsGrid"></div>`;
+  await renderItems_to(results, document.getElementById('searchItemsGrid'));
+}
+async function renderItems_to(list, container) {
+  let html = '';
+  for (const item of list) {
+    const img = item.imgKey ? await getImgDB(item.imgKey) : null;
+    const enabledSizes = SIZES.filter(s => item.sizes[s.key]?.enabled);
+    const priceChips = enabledSizes.slice(0,3).map(s =>
+      `<div class="price-chip">${lang==='en'?s.en:s.ar}: <span>${item.sizes[s.key].price}</span></div>`
+    ).join('');
+    const name = getLang(item,'name');
+    const desc = getLang(item,'desc');
+    html += `<div class="item-card" onclick="openItemModal('${item.id}')">
+      <div class="item-img-wrap">
+        ${img ? `<img src="${img}" class="item-img" alt="${name}">` : `<div class="item-img-placeholder">${item.emoji||'🍽️'}</div>`}
+      </div>
+      <div class="item-body">
+        <div class="item-name">${name}</div>
+        ${desc ? `<div class="item-desc">${desc}</div>` : ''}
+        <div class="item-prices">${priceChips}</div>
+      </div>
+    </div>`;
+  }
+  container.innerHTML = html;
+}
+
+// ============================================================
+// ITEM DETAIL MODAL
+// ============================================================
+async function openItemModal(id) {
+  const item = items.find(i => i.id===id);
+  if (!item) return;
+  const img = item.imgKey ? await getImgDB(item.imgKey) : null;
+  const name = getLang(item,'name');
+  const desc = getLang(item,'desc');
+  document.getElementById('itemModalImg').innerHTML = img
+    ? `<img src="${img}" class="modal-img" alt="${name}"><button class="modal-close" onclick="closeItemModal()">✕</button>`
+    : `<div class="modal-img-placeholder">${item.emoji||'🍽️'}</div>`;
+  document.getElementById('itemModalName').textContent = name;
+  document.getElementById('itemModalDesc').textContent = desc;
+  const enabledSizes = SIZES.filter(s => item.sizes[s.key]?.enabled);
+  document.getElementById('itemModalPrices').innerHTML = enabledSizes.length
+    ? enabledSizes.map(s =>
+        `<div class="modal-price-row">
+          <span class="modal-price-name">${lang==='en'?s.en:s.ar}</span>
+          <span class="modal-price-val">${item.sizes[s.key].price} ${settings.currency}</span>
+        </div>`).join('')
+    : `<div style="text-align:center;color:var(--text2);font-size:13px;">${t('noPrices')}</div>`;
+  document.getElementById('itemModalCal').innerHTML = item.calories ? `🔥 ${item.calories} ${t('cal')}` : '';
+  const allergenMap = { nuts:t('nuts'), dairy:t('dairy'), gluten:t('gluten'), eggs:t('eggs'), seafood:t('seafood') };
+  document.getElementById('itemModalAllergens').innerHTML = item.allergens?.length
+    ? `<div class="modal-info-row">${t('allergenLabel')} <div class="allergen-tags">${item.allergens.map(a=>`<span class="allergen-tag">${allergenMap[a]||a}</span>`).join('')}</div></div>`
+    : '';
+  document.getElementById('itemModalStatus').innerHTML = item.isUnavailable
+    ? `<span class="status-badge status-unavailable">${t('unavailable')}</span>`
+    : `<span class="status-badge status-available">${t('available')}</span>`;
+  const badges = [
+    item.isNew     ? `<span class="badge badge-new">${t('badgeNew')}</span>` : '',
+    item.isPopular ? `<span class="badge badge-popular">${t('badgePopular')}</span>` : ''
+  ].join('');
+  document.getElementById('itemModalBadges').innerHTML = badges;
+  document.getElementById('itemModal').classList.add('open');
+}
+function closeItemModal(e) {
+  if (!e || e.target===document.getElementById('itemModal') || e.target.classList.contains('modal-close')) {
+    document.getElementById('itemModal').classList.remove('open');
+  }
+}
+
+// ============================================================
+// PASSWORD
+// ============================================================
+function showAdminPw() {
+  pwInput=''; updatePwDots();
+  document.getElementById('pwError').style.display='none';
+  document.getElementById('pwOverlay').classList.add('open');
+}
+function closePwOverlay() {
+  document.getElementById('pwOverlay').classList.remove('open');
+  pwInput=''; updatePwDots();
+}
+function pwKey(k) {
+  if (k==='clear')      { pwInput=''; }
+  else if (k==='del')   { pwInput=pwInput.slice(0,-1); }
+  else if (pwInput.length<6) { pwInput+=k; }
+  updatePwDots();
+  if (pwInput.length===settings.password.length && pwInput.length>=4) setTimeout(checkPw,100);
+}
+function updatePwDots() {
+  const dots = document.querySelectorAll('.pw-dot');
+  dots.forEach((d,i) => d.classList.toggle('filled', i<pwInput.length));
+}
+function checkPw() {
+  if (pwInput===settings.password) { closePwOverlay(); openAdmin(); }
+  else {
+    document.getElementById('pwError').textContent = t('pwWrong');
+    document.getElementById('pwError').style.display='block';
+    pwInput='';
+    setTimeout(()=>{ updatePwDots(); document.getElementById('pwError').style.display='none'; }, 1000);
+  }
+}
+function changePassword() {
+  const val = document.getElementById('newPwInput').value.trim();
+  if (!val||!/^\d+$/.test(val)) { showToast(t('toastPwError')); return; }
+  settings.password=val; saveSettings();
+  document.getElementById('newPwInput').value='';
+  showToast(t('toastPwChanged'));
+}
+
+// ============================================================
+// LONG PRESS
+// ============================================================
+function setupLongPress() {
+  const lw = document.getElementById('logoWrap');
+  lw.addEventListener('mousedown',  startLong);
+  lw.addEventListener('touchstart', startLong, {passive:true});
+  lw.addEventListener('mouseup',    cancelLong);
+  lw.addEventListener('touchend',   cancelLong);
+  lw.addEventListener('mouseleave', cancelLong);
+  lw.addEventListener('touchmove',  cancelLong);
+}
+function startLong()  { longPressTimer=setTimeout(()=>showAdminPw(),1000); }
+function cancelLong() { clearTimeout(longPressTimer); }
+
+// ============================================================
+// ADMIN PANEL
+// ============================================================
+function openAdmin()  { document.getElementById('adminPanel').classList.add('open'); loadAdminData(); }
+function closeAdmin() { document.getElementById('adminPanel').classList.remove('open'); renderAll(); }
+
+function adminTab(name, btn) {
+  document.querySelectorAll('.admin-tab').forEach(t=>t.classList.remove('active'));
+  document.querySelectorAll('.admin-section').forEach(s=>s.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById('sec-'+name).classList.add('active');
+  if (name==='categories') renderAdminCats();
+  if (name==='items')      renderAdminItems();
+  if (name==='offers')     renderAdminOffers();
+}
+
+function loadAdminData() {
+  document.getElementById('settRestNameAr').value = settings.name_ar||'';
+  document.getElementById('settRestNameEn').value = settings.name_en||'';
+  document.getElementById('settCurrency').value   = settings.currency||'ريال';
+  updateStats();
+  if (settings.logoKey) {
+    getImgDB(settings.logoKey).then(img => {
+      if (img) {
+        document.getElementById('logoPreview').src=img;
+        document.getElementById('logoPreview').style.display='block';
+        document.getElementById('logoPlaceholder').style.display='none';
+      }
+    });
+  }
+  document.getElementById('darkModeToggle').classList.toggle('on', settings.darkMode);
+  renderAdminCats();
+}
+
+// ============================================================
+// LOGO UPLOAD
+// ============================================================
+async function uploadLogo(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  const data = await fileToBase64(file);
+  document.getElementById('logoPreview').src=data;
+  document.getElementById('logoPreview').style.display='block';
+  document.getElementById('logoPlaceholder').style.display='none';
+  const key = 'logo_'+Date.now();
+  await saveImgDB(key,data);
+  if (settings.logoKey) await delImgDB(settings.logoKey);
+  settings.logoKey=key; saveSettings();
+  renderHeader();
+  event.target.value='';
+}
+
+// ============================================================
+// CATEGORIES ADMIN
+// ============================================================
+async function renderAdminCats() {
+  const list = document.getElementById('catsList');
+  if (!categories.length) {
+    list.innerHTML=`<div class="empty-state"><div class="icon">📂</div><p>${t('noCats')}</p></div>`;
+    return;
+  }
+  let html='';
+  for (const cat of categories) {
+    const img   = cat.imgKey ? await getImgDB(cat.imgKey) : null;
+    const count = items.filter(i=>i.catId===cat.id).length;
+    const name  = getLang(cat,'name');
+    html+=`<div class="admin-card">
+      <div class="admin-card-img">${img?`<img src="${img}" style="width:100%;height:100%;object-fit:cover;">`:(cat.emoji||'📂')}</div>
+      <div class="admin-card-info">
+        <div class="admin-card-name">${name}</div>
+        <div class="admin-card-sub">${count} ${t('items_count')}</div>
+      </div>
+      <div class="admin-card-actions">
+        <button class="btn btn-secondary btn-sm" onclick="openCatForm('${cat.id}')">${t('edit')}</button>
+        <button class="btn btn-danger btn-sm" onclick="deleteCat('${cat.id}')">${t('delete')}</button>
+      </div>
+    </div>`;
+  }
+  list.innerHTML=html;
+}
+
+function openCatForm(id) {
+  document.getElementById('catFormWrap').style.display='block';
+  document.getElementById('catFormId').value=id||'';
+  document.getElementById('catFormTitle').textContent=id?t('editCat'):t('addCat');
+  if (id) {
+    const cat=categories.find(c=>c.id===id);
+    document.getElementById('catFormNameAr').value=cat.name_ar||'';
+    document.getElementById('catFormNameEn').value=cat.name_en||'';
+    if (cat.imgKey) getImgDB(cat.imgKey).then(img=>{ if(img){ document.getElementById('catImgPreview').src=img; document.getElementById('catImgPreview').style.display='block'; document.getElementById('catImgPlaceholder').style.display='none'; } });
+  } else {
+    document.getElementById('catFormNameAr').value='';
+    document.getElementById('catFormNameEn').value='';
+    document.getElementById('catImgPreview').style.display='none';
+    document.getElementById('catImgPlaceholder').style.display='block';
+    tempCatImg=null;
+  }
+  document.getElementById('catFormWrap').scrollIntoView({behavior:'smooth'});
+}
+function closeCatForm() { document.getElementById('catFormWrap').style.display='none'; tempCatImg=null; document.getElementById('catImgUpload').value=''; }
+async function uploadCatImg(event) {
+  const file=event.target.files[0]; if(!file)return;
+  tempCatImg=await fileToBase64(file);
+  document.getElementById('catImgPreview').src=tempCatImg; document.getElementById('catImgPreview').style.display='block'; document.getElementById('catImgPlaceholder').style.display='none';
+  event.target.value='';
+}
+async function saveCat() {
+  const nameAr=document.getElementById('catFormNameAr').value.trim();
+  if (!nameAr) { showToast(t('toastEnterName')); return; }
+  const nameEn=document.getElementById('catFormNameEn').value.trim();
+  const id=document.getElementById('catFormId').value;
+  let imgKey=null;
+  if (tempCatImg) { imgKey='cat_'+Date.now(); await saveImgDB(imgKey,tempCatImg); }
+  if (id) {
+    const cat=categories.find(c=>c.id===id);
+    cat.name_ar=nameAr; cat.name_en=nameEn;
+    if (imgKey) { if(cat.imgKey)await delImgDB(cat.imgKey); cat.imgKey=imgKey; }
+  } else {
+    categories.push({id:'cat_'+Date.now(),name_ar:nameAr,name_en:nameEn,imgKey,emoji:'📂'});
+  }
+  saveCategories(); closeCatForm(); renderAdminCats(); updateStats(); showToast(t('toastSaved'));
+}
+function deleteCat(id) {
+  showConfirm(t('confirmDeleteCat'),t('confirmDeleteCatMsg'),async()=>{
+    const cat=categories.find(c=>c.id===id);
+    if(cat?.imgKey)await delImgDB(cat.imgKey);
+    for(const it of items.filter(i=>i.catId===id)) if(it.imgKey) await delImgDB(it.imgKey);
+    categories=categories.filter(c=>c.id!==id);
+    items=items.filter(i=>i.catId!==id);
+    saveCategories();saveItems();renderAdminCats();updateStats();showToast(t('toastDeleted'));
+  });
+}
+
+// ============================================================
+// ITEMS ADMIN
+// ============================================================
+async function renderAdminItems() {
+  const list=document.getElementById('itemsList');
+  if (!items.length) { list.innerHTML=`<div class="empty-state"><div class="icon">🍽️</div><p>${t('noItemsAdmin')}</p></div>`; return; }
+  let html='';
+  for (const item of items) {
+    const img=item.imgKey?await getImgDB(item.imgKey):null;
+    const cat=categories.find(c=>c.id===item.catId);
+    const enabledSizes=SIZES.filter(s=>item.sizes[s.key]?.enabled);
+    const pricesSummary=enabledSizes.map(s=>`${lang==='en'?s.en:s.ar}:${item.sizes[s.key].price}`).join(' | ');
+    const name=getLang(item,'name');
+    html+=`<div class="admin-card">
+      <div class="admin-card-img">${img?`<img src="${img}" style="width:100%;height:100%;object-fit:cover;">`:(item.emoji||'🍽️')}</div>
+      <div class="admin-card-info">
+        <div class="admin-card-name">${name}</div>
+        <div class="admin-card-sub">${cat?getLang(cat,'name'):''} · ${pricesSummary}</div>
+      </div>
+      <div class="admin-card-actions">
+        <button class="btn btn-secondary btn-sm" onclick="openItemForm('${item.id}')">${t('edit')}</button>
+        <button class="btn btn-danger btn-sm" onclick="deleteItem('${item.id}')">${t('delete')}</button>
+      </div>
+    </div>`;
+  }
+  list.innerHTML=html;
+}
+
+function buildSizesGrid(itemSizes) {
+  let html='';
+  SIZES.forEach(s=>{
+    const enabled=itemSizes?.[s.key]?.enabled||false;
+    const price=itemSizes?.[s.key]?.price||'';
+    html+=`<div class="size-row ${enabled?'size-enabled':''}" id="srow-${s.key}">
+      <input type="checkbox" class="size-check" id="sz-${s.key}" ${enabled?'checked':''} onchange="toggleSize('${s.key}',this.checked)">
+      <div class="size-label-wrap">
+        <div class="size-label-ar">${s.ar}</div>
+        <div class="size-label-en">${s.en}</div>
+      </div>
+      <input type="number" class="size-price" id="sp-${s.key}" value="${price}" placeholder="0" ${!enabled?'disabled':''} min="0" step="0.5">
+    </div>`;
+  });
+  return html;
+}
+
+function toggleSize(key, checked) {
+  const pi=document.getElementById('sp-'+key);
+  pi.disabled=!checked;
+  if(!checked) pi.value='';
+  document.getElementById('srow-'+key)?.classList.toggle('size-enabled', checked);
+}
+
+function rebuildAllergensForm() {
+  const grid=document.getElementById('allergensGrid');
+  if (!grid) return;
+  const aKeys=['nuts','dairy','gluten','eggs','seafood'];
+  grid.innerHTML=aKeys.map(a=>
+    `<label class="allergen-check"><input type="checkbox" id="al-${a}"> ${t(a)}</label>`
+  ).join('');
+}
+
+function rebuildItemOpts() {
+  const grid=document.getElementById('itemOptsGrid');
+  if (!grid) return;
+  grid.innerHTML=`
+    <label class="allergen-check" style="width:fit-content;"><input type="checkbox" id="optNew"> ${t('optNew')}</label>
+    <label class="allergen-check" style="width:fit-content;"><input type="checkbox" id="optPopular"> ${t('optPopular')}</label>
+    <label class="allergen-check" style="width:fit-content;"><input type="checkbox" id="optUnavailable"> ${t('optUnavailable')}</label>`;
+}
+
+function openItemForm(id) {
+  document.getElementById('itemFormWrap').style.display='block';
+  document.getElementById('itemFormId').value=id||'';
+  document.getElementById('itemFormTitle').textContent=id?t('editItem'):t('addItem');
+  // Categories dropdown
+  document.getElementById('itemFormCat').innerHTML=categories.map(c=>
+    `<option value="${c.id}">${getLang(c,'name')}</option>`
+  ).join('');
+  rebuildAllergensForm();
+  rebuildItemOpts();
+  if (id) {
+    const item=items.find(i=>i.id===id);
+    document.getElementById('itemFormCat').value=item.catId;
+    document.getElementById('itemFormNameAr').value=item.name_ar||'';
+    document.getElementById('itemFormNameEn').value=item.name_en||'';
+    document.getElementById('itemFormDescAr').value=item.desc_ar||'';
+    document.getElementById('itemFormDescEn').value=item.desc_en||'';
+    document.getElementById('sizesGrid').innerHTML=buildSizesGrid(item.sizes);
+    document.getElementById('itemFormCal').value=item.calories||'';
+    ['nuts','dairy','gluten','eggs','seafood'].forEach(a=>{ const el=document.getElementById('al-'+a); if(el) el.checked=(item.allergens||[]).includes(a); });
+    document.getElementById('optNew').checked=item.isNew;
+    document.getElementById('optPopular').checked=item.isPopular;
+    document.getElementById('optUnavailable').checked=item.isUnavailable;
+    if(item.imgKey) getImgDB(item.imgKey).then(img=>{ if(img){ document.getElementById('itemImgPreview').src=img; document.getElementById('itemImgPreview').style.display='block'; document.getElementById('itemImgPlaceholder').style.display='none'; } });
+    else { document.getElementById('itemImgPreview').style.display='none'; document.getElementById('itemImgPlaceholder').style.display='block'; }
+  } else {
+    document.getElementById('itemFormCat').value=categories[0]?.id||'';
+    document.getElementById('itemFormNameAr').value='';
+    document.getElementById('itemFormNameEn').value='';
+    document.getElementById('itemFormDescAr').value='';
+    document.getElementById('itemFormDescEn').value='';
+    document.getElementById('sizesGrid').innerHTML=buildSizesGrid(null);
+    document.getElementById('itemFormCal').value='';
+    document.getElementById('itemImgPreview').style.display='none';
+    document.getElementById('itemImgPlaceholder').style.display='block';
+    tempItemImg=null;
+  }
+  document.getElementById('itemFormWrap').scrollIntoView({behavior:'smooth'});
+}
+function closeItemForm() { document.getElementById('itemFormWrap').style.display='none'; tempItemImg=null; document.getElementById('itemImgUpload').value=''; }
+
+async function uploadItemImg(event) {
+  const file=event.target.files[0]; if(!file)return;
+  tempItemImg=await fileToBase64(file);
+  document.getElementById('itemImgPreview').src=tempItemImg; document.getElementById('itemImgPreview').style.display='block'; document.getElementById('itemImgPlaceholder').style.display='none';
+  event.target.value='';
+}
+
+async function saveItem() {
+  const nameAr=document.getElementById('itemFormNameAr').value.trim();
+  if (!nameAr) { showToast(t('toastEnterItemName')); return; }
+  const catId=document.getElementById('itemFormCat').value;
+  if (!catId) { showToast(t('toastSelectCat')); return; }
+  // Validate sizes
+  const sizes={};
+  let hasEnabled=false;
+  for (const s of SIZES) {
+    const enabled=document.getElementById('sz-'+s.key)?.checked||false;
+    const price=parseFloat(document.getElementById('sp-'+s.key)?.value)||0;
+    if (enabled && price<=0) { showToast(t('toastEnterPrice')+' '+(lang==='en'?s.en:s.ar)); return; }
+    if (enabled) hasEnabled=true;
+    sizes[s.key]={enabled,price};
+  }
+  if (!hasEnabled) { showToast(t('toastNeedSize')); return; }
+  const allergens=['nuts','dairy','gluten','eggs','seafood'].filter(a=>document.getElementById('al-'+a)?.checked);
+  const id=document.getElementById('itemFormId').value;
+  let imgKey=null;
+  if (tempItemImg) { imgKey='item_'+Date.now(); await saveImgDB(imgKey,tempItemImg); }
+  const data={
+    catId, name_ar:nameAr, name_en:document.getElementById('itemFormNameEn').value.trim(),
+    desc_ar:document.getElementById('itemFormDescAr').value.trim(),
+    desc_en:document.getElementById('itemFormDescEn').value.trim(),
+    sizes, calories:parseInt(document.getElementById('itemFormCal').value)||0,
+    allergens, isNew:document.getElementById('optNew').checked,
+    isPopular:document.getElementById('optPopular').checked,
+    isUnavailable:document.getElementById('optUnavailable').checked
+  };
+  if (id) {
+    const item=items.find(i=>i.id===id);
+    Object.assign(item,data);
+    if(imgKey){ if(item.imgKey)await delImgDB(item.imgKey); item.imgKey=imgKey; }
+  } else {
+    items.push({id:'item_'+Date.now(), emoji:'🍽️', imgKey:null, ...data, ...(imgKey?{imgKey}:{})});
+  }
+  saveItems(); closeItemForm(); renderAdminItems(); updateStats(); showToast(t('toastSaved'));
+}
+function deleteItem(id) {
+  showConfirm(t('confirmDeleteItem'),t('confirmDeleteItemMsg'),async()=>{
+    const item=items.find(i=>i.id===id);
+    if(item?.imgKey)await delImgDB(item.imgKey);
+    items=items.filter(i=>i.id!==id);
+    saveItems(); renderAdminItems(); updateStats(); showToast(t('toastDeleted'));
+  });
+}
+
+// ============================================================
+// OFFERS ADMIN
+// ============================================================
+async function renderAdminOffers() {
+  const list=document.getElementById('offersList');
+  if (!offers.length) { list.innerHTML=`<div class="empty-state"><div class="icon">🎁</div><p>${t('noOffers')}</p></div>`; return; }
+  let html='';
+  for (const o of offers) {
+    const img=o.imgKey?await getImgDB(o.imgKey):null;
+    const title=getLang(o,'title');
+    const desc=getLang(o,'desc');
+    html+=`<div class="offer-admin-card">
+      <div class="offer-admin-top">
+        <div class="offer-admin-img">${img?`<img src="${img}" style="width:100%;height:100%;object-fit:cover;">`:o.emoji||'🎁'}</div>
+        <div style="flex:1;min-width:0;">
+          <div style="font-weight:800;font-size:14px;">${title}</div>
+          <div style="font-size:12px;color:var(--text2);">${desc||''}</div>
+          <div style="font-size:12px;color:var(--primary);font-weight:700;margin-top:4px;">${t('discount')} ${o.discount}%</div>
+        </div>
+        <div class="admin-card-actions" style="flex-direction:column;align-items:flex-end;gap:6px;">
+          <div class="toggle-wrap"><button class="toggle ${o.active?'on':''}" onclick="toggleOffer('${o.id}',this)"></button></div>
+          <div style="display:flex;gap:5px;">
+            <button class="btn btn-secondary btn-sm" onclick="openOfferForm('${o.id}')">${t('edit')}</button>
+            <button class="btn btn-danger btn-sm" onclick="deleteOffer('${o.id}')">${t('delete')}</button>
+          </div>
+        </div>
+      </div>
+    </div>`;
+  }
+  list.innerHTML=html;
+}
+function toggleOffer(id,btn) {
+  btn.classList.toggle('on');
+  const o=offers.find(x=>x.id===id);
+  if(o){ o.active=btn.classList.contains('on'); saveOffers(); updateStats(); }
+}
+function openOfferForm(id) {
+  document.getElementById('offerFormWrap').style.display='block';
+  document.getElementById('offerFormId').value=id||'';
+  document.getElementById('offerFormHeader').textContent=id?t('editOffer'):t('addOffer');
+  if (id) {
+    const o=offers.find(x=>x.id===id);
+    document.getElementById('offerFormNameAr').value=o.title_ar||'';
+    document.getElementById('offerFormNameEn').value=o.title_en||'';
+    document.getElementById('offerFormDescAr').value=o.desc_ar||'';
+    document.getElementById('offerFormDescEn').value=o.desc_en||'';
+    document.getElementById('offerFormDiscount').value=o.discount||0;
+    document.getElementById('offerActiveToggle').classList.toggle('on',o.active);
+    if(o.imgKey) getImgDB(o.imgKey).then(img=>{ if(img){ document.getElementById('offerImgPreview').src=img; document.getElementById('offerImgPreview').style.display='block'; document.getElementById('offerImgPlaceholder').style.display='none'; } });
+    else { document.getElementById('offerImgPreview').style.display='none'; document.getElementById('offerImgPlaceholder').style.display='block'; }
+  } else {
+    ['offerFormNameAr','offerFormNameEn','offerFormDescAr','offerFormDescEn'].forEach(id=>{ document.getElementById(id).value=''; });
+    document.getElementById('offerFormDiscount').value='';
+    document.getElementById('offerActiveToggle').classList.add('on');
+    document.getElementById('offerImgPreview').style.display='none';
+    document.getElementById('offerImgPlaceholder').style.display='block';
+    tempOfferImg=null;
+  }
+  document.getElementById('offerFormWrap').scrollIntoView({behavior:'smooth'});
+}
+function closeOfferForm() { document.getElementById('offerFormWrap').style.display='none'; tempOfferImg=null; }
+async function uploadOfferImg(event) {
+  const file=event.target.files[0]; if(!file)return;
+  tempOfferImg=await fileToBase64(file);
+  document.getElementById('offerImgPreview').src=tempOfferImg; document.getElementById('offerImgPreview').style.display='block'; document.getElementById('offerImgPlaceholder').style.display='none';
+  event.target.value='';
+}
+async function saveOffer() {
+  const titleAr=document.getElementById('offerFormNameAr').value.trim();
+  if (!titleAr) { showToast(t('toastEnterName')); return; }
+  const id=document.getElementById('offerFormId').value;
+  let imgKey=null;
+  if (tempOfferImg) { imgKey='offer_'+Date.now(); await saveImgDB(imgKey,tempOfferImg); }
+  const data={
+    title_ar:titleAr, title_en:document.getElementById('offerFormNameEn').value.trim(),
+    desc_ar:document.getElementById('offerFormDescAr').value.trim(),
+    desc_en:document.getElementById('offerFormDescEn').value.trim(),
+    discount:parseInt(document.getElementById('offerFormDiscount').value)||0,
+    active:document.getElementById('offerActiveToggle').classList.contains('on')
+  };
+  if (id) {
+    const o=offers.find(x=>x.id===id);
+    Object.assign(o,data);
+    if(imgKey){ if(o.imgKey)await delImgDB(o.imgKey); o.imgKey=imgKey; }
+  } else {
+    offers.push({id:'offer_'+Date.now(),emoji:'🎁',imgKey,...data});
+  }
+  saveOffers(); closeOfferForm(); renderAdminOffers(); updateStats(); showToast(t('toastSaved'));
+}
+function deleteOffer(id) {
+  showConfirm(t('confirmDeleteOffer'),t('confirmDeleteOfferMsg'),async()=>{
+    const o=offers.find(x=>x.id===id);
+    if(o?.imgKey)await delImgDB(o.imgKey);
+    offers=offers.filter(x=>x.id!==id);
+    saveOffers(); renderAdminOffers(); updateStats(); showToast(t('toastDeleted'));
+  });
+}
+
+// ============================================================
+// APPEARANCE
+// ============================================================
+function renderColorGrid() {
+  const grid=document.getElementById('colorGrid');
+  if (!grid) return;
+  const colors=[
+    {var:'--primary', id:'clrPrimary', tk:'colorPrimary', def:'#c0392b'},
+    {var:'--accent',  id:'clrAccent',  tk:'colorAccent',  def:'#e67e22'},
+    {var:'--bg',      id:'clrBg',      tk:'colorBg',      def:'#f8fafc'},
+    {var:'--surface', id:'clrSurface', tk:'colorSurface', def:'#ffffff'},
+  ];
+  grid.innerHTML=colors.map(c=>`
+    <div class="color-item">
+      <label>${t(c.tk)}</label>
+      <input type="color" id="${c.id}" value="${rgbToHex(getComputedStyle(document.documentElement).getPropertyValue(c.var).trim())||c.def}" oninput="applyColor('${c.var}',this.value)">
+    </div>`).join('');
+}
+function applyColor(varName,value) { document.documentElement.style.setProperty(varName,value); }
+function resetColors() {
+  const defs={'--primary':'#c0392b','--accent':'#e67e22','--bg':'#f8fafc','--surface':'#ffffff'};
+  Object.entries(defs).forEach(([k,v])=>{ applyColor(k,v); });
+  renderColorGrid();
+  delete settings.colors; saveSettings();
+  showToast(t('toastColorsReset'));
+}
+function saveColors() {
+  const colors={};
+  ['--primary','--accent','--bg','--surface'].forEach(v=>{ colors[v]=getComputedStyle(document.documentElement).getPropertyValue(v).trim(); });
+  settings.colors=colors; saveSettings();
+  showToast(t('toastColorsSaved'));
+}
+function toggleDark() {
+  settings.darkMode=!settings.darkMode;
+  document.body.classList.toggle('dark',settings.darkMode);
+  document.getElementById('darkBtn').textContent=settings.darkMode?'☀️':'🌙';
+  document.getElementById('darkModeToggle').classList.toggle('on',settings.darkMode);
+  saveSettings();
+}
+function rgbToHex(color) {
+  if (!color) return '#000000';
+  if (color.startsWith('#')) return color;
+  const m=color.match(/rgb\((\d+),\s*(\d+),\s*(\d+)\)/);
+  if (!m) return '#000000';
+  return '#'+[m[1],m[2],m[3]].map(x=>parseInt(x).toString(16).padStart(2,'0')).join('');
+}
+
+// ============================================================
+// EXPORT CARDS (dynamic, i18n)
+// ============================================================
+function renderExportCards() {
+  const container=document.getElementById('exportCards');
+  if (!container) return;
+  const cards=[
+    {title:t('exportPdfTitle'),  desc:t('exportPdfDesc'),  btn:'exportPDF()'},
+    {title:t('exportImgTitle'),  desc:t('exportImgDesc'),  btn:'exportImage()'},
+    {title:t('exportCsvTitle'),  desc:t('exportCsvDesc'),  btn:'exportCSV()'},
+    {title:t('exportJsonTitle'), desc:t('exportJsonDesc'), btn:'exportJSON()'},
+    {title:t('importJsonTitle'), desc:t('importJsonDesc'), btn:"document.getElementById('importFile2').click()", extra:`<input type="file" id="importFile2" accept=".json" onchange="importJSON(event)">`},
+  ];
+  container.innerHTML=cards.map(c=>`
+    <div class="admin-card" style="flex-direction:column;align-items:stretch;">
+      <div style="font-weight:700;font-size:15px;margin-bottom:4px;">${c.title}</div>
+      <div style="font-size:13px;color:var(--text2);margin-bottom:10px;">${c.desc}</div>
+      <button class="btn btn-primary" onclick="${c.btn}">${c.title}</button>
+      ${c.extra||''}
+    </div>`).join('');
+}
+
+// ============================================================
+// EXPORT / IMPORT
+// ============================================================
+function exportJSON() {
+  const data={settings,categories,items,offers,exportedAt:new Date().toISOString(),version:2};
+  const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download=`menu_backup_${new Date().toISOString().slice(0,10)}.json`;
+  a.click();
+  showToast(t('toastExported'));
+}
+function importJSON(event) {
+  const file=event.target.files[0]; if(!file)return;
+  const reader=new FileReader();
+  reader.onload=e=>{
+    try {
+      const data=JSON.parse(e.target.result);
+      showConfirm(t('confirmImport'),t('confirmImportMsg'),()=>{
+        if(data.settings)  { settings=   {...settings,...data.settings};   migrateLegacyData(); saveSettings();    }
+        if(data.categories){ categories=data.categories; migrateLegacyData(); saveCategories(); }
+        if(data.items)     { items=      data.items;     migrateLegacyData(); saveItems();      }
+        if(data.offers)    { offers=     data.offers;    migrateLegacyData(); saveOffers();     }
+        loadAdminData(); renderAll(); showToast(t('toastImported'));
+      });
+    } catch { showToast(t('toastInvalidFile')); }
+  };
+  reader.readAsText(file);
+  event.target.value='';
+}
+function exportCSV() {
+  let csv=t('csvHeader')+'\n';
+  items.forEach(item=>{
+    const cat=categories.find(c=>c.id===item.catId);
+    const enabledSizes=SIZES.filter(s=>item.sizes[s.key]?.enabled);
+    const minPrice=enabledSizes.length?Math.min(...enabledSizes.map(s=>item.sizes[s.key].price)):0;
+    const sizesSummary=enabledSizes.map(s=>`${s.ar}/${s.en}:${item.sizes[s.key].price}`).join('|');
+    const name=`${item.name_ar||''} / ${item.name_en||''}`;
+    const desc=`${item.desc_ar||''} / ${item.desc_en||''}`;
+    const catName=cat?`${cat.name_ar||''} / ${cat.name_en||''}`:'';
+    csv+=`"${name}","${desc}","${catName}",${minPrice},${item.calories||0},"${sizesSummary}"\n`;
+  });
+  const blob=new Blob(['\uFEFF'+csv],{type:'text/csv;charset=utf-8;'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download='menu_items.csv';
+  a.click();
+  showToast(t('toastExported'));
+}
+async function exportImage() {
+  showToast(t('toastExporting'));
+  try {
+    const canvas=await html2canvas(document.getElementById('mainScreen'),{scale:2,useCORS:true,backgroundColor:getComputedStyle(document.documentElement).getPropertyValue('--bg')});
+    const a=document.createElement('a');
+    a.href=canvas.toDataURL('image/png');
+    a.download=`menu_${lang}.png`;
+    a.click();
+    showToast(t('toastExported'));
+  } catch { showToast(t('toastExportFailed')); }
+}
+async function exportPDF() {
+  showToast(t('toastExporting'));
+  try {
+    const canvas=await html2canvas(document.getElementById('mainScreen'),{scale:1.5,useCORS:true});
+    const imgData=canvas.toDataURL('image/jpeg',0.85);
+    const {jsPDF}=window.jspdf;
+    const pdf=new jsPDF({orientation:canvas.width>canvas.height?'l':'p',unit:'px',format:[canvas.width,canvas.height]});
+    pdf.addImage(imgData,'JPEG',0,0,canvas.width,canvas.height);
+    pdf.save(`menu_${lang}.pdf`);
+    showToast(t('toastExported'));
+  } catch { showToast(t('toastExportFailed')); }
+}
+
+// ============================================================
+// FULLSCREEN
+// ============================================================
+function toggleFullscreen() {
+  if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(()=>{});
+  else document.exitFullscreen().catch(()=>{});
+}
+
+// ============================================================
+// UTILITIES
+// ============================================================
+function fileToBase64(file) {
+  return new Promise(resolve=>{ const r=new FileReader(); r.onload=e=>resolve(e.target.result); r.readAsDataURL(file); });
+}
+function showToast(msg,dur=2600) {
+  const toast=document.getElementById('toast');
+  toast.textContent=msg; toast.classList.add('show');
+  setTimeout(()=>toast.classList.remove('show'),dur);
+}
+function showConfirm(title,msg,onOk) {
+  document.getElementById('confirmTitle').textContent=title;
+  document.getElementById('confirmMsg').textContent=msg;
+  confirmCallback=onOk;
+  document.getElementById('confirmOverlay').classList.add('open');
+  document.getElementById('confirmOkBtn').onclick=()=>{ closeConfirm(); if(confirmCallback)confirmCallback(); };
+}
+function closeConfirm() { document.getElementById('confirmOverlay').classList.remove('open'); }
+function updateStats() {
+  document.getElementById('statCats').textContent=categories.length;
+  document.getElementById('statItems').textContent=items.length;
+  document.getElementById('statOffers').textContent=offers.filter(o=>o.active).length;
+}
+
+// ============================================================
+// MASTER RENDER
+// ============================================================
+async function renderAll() {
+  await renderHeader();
+  await renderOffers();
+  await renderCategories();
+  const list=currentCat?items.filter(i=>i.catId===currentCat):items;
+  await renderItems(getSortedItems(list));
+  const cat=categories.find(c=>c.id===currentCat);
+  const its=document.getElementById('itemsSectionTitle');
+  if (its) its.textContent=cat?getLang(cat,'name'):t('allItems');
+  applyTranslations();
+}
+
+// ============================================================
+// INIT
+// ============================================================
+async function init() {
+  await initDB();
+  loadData();
+  if (!categories.length && !items.length) loadDefaults();
+  else migrateLegacyData();
+  // Restore language
+  if (settings.lang) { lang=settings.lang; }
+  // Apply lang (no persist yet)
+  const html=document.getElementById('htmlRoot');
+  html.setAttribute('lang',lang);
+  html.setAttribute('dir',lang==='ar'?'rtl':'ltr');
+  document.getElementById('langBtnAr').classList.toggle('active',lang==='ar');
+  document.getElementById('langBtnEn').classList.toggle('active',lang==='en');
+  // Apply dark mode
+  if (settings.darkMode) {
+    document.body.classList.add('dark');
+    document.getElementById('darkBtn').textContent='☀️';
+  }
+  // Apply custom colors
+  if (settings.colors) Object.entries(settings.colors).forEach(([k,v])=>applyColor(k,v));
+  setupLongPress();
+  await renderAll();
+}
+
+document.addEventListener('DOMContentLoaded', init);
+</script>
+</body>
+</html>
